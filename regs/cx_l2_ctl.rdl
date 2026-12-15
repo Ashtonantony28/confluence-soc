@@ -1,0 +1,48 @@
+// cx_l2_ctl: CX-1 L2 cache maintenance and statistics (docs/computer/MEMORY.md, ADR 0007).
+// Map: CX-1 0x1006_0000 (AXI4-Lite). Generated RTL: regs/gen/rtl/cx_l2_ctl.sv, instantiated
+// inside rtl/mem/cx_l2.sv. Software contract (same as Linux non-coherent DMA): clean a buffer
+// before a DMA master reads it, invalidate it before the CPU reads what a DMA master wrote.
+addrmap cx_l2_ctl {
+    name = "CX-1 L2 cache control";
+    default regwidth = 32;
+
+    reg { name = "Range start";
+        desc = "Physical byte address of the first byte of the range (range ops).";
+        field { sw = rw; hw = r; } addr[32] = 0;
+    } START @ 0x000;
+    reg { name = "Range length";
+        desc = "Length of the range in bytes; every line that overlaps [START, START+LENGTH) is processed.";
+        field { sw = rw; hw = r; } len[32] = 0;
+    } LENGTH @ 0x004;
+    reg { name = "Command";
+        desc = "Write OP together with GO=1 to start an operation; ignored while STATUS.BUSY.
+OP: 1 clean range, 2 invalidate range, 3 clean+invalidate range,
+4 clean+invalidate whole cache (flush), 5 clean whole cache, 6 invalidate whole cache.
+Invalidations also drop the lines from both harts' L1 data caches.";
+        field { sw = rw; hw = r; } op[3] = 0;
+        field { sw = rw; hw = r; singlepulse; } go[1] = 0;
+        field { sw = rw; hw = r; singlepulse; } clr_stats[1] = 0;
+    } CMD @ 0x008;
+    reg { name = "Status";
+        desc = "BUSY: an operation (or the reset-time tag clear) is running. WB_ERR: a write-back
+got an error response (write 1 to clear).";
+        field { sw = r; hw = w; } busy[1];
+        field { sw = rw; onwrite = woclr; hw = na; hwset; } wb_err[1] = 0;
+    } STATUS @ 0x00C;
+    reg { name = "Hits";
+        desc = "Cacheable upstream requests that hit (since reset or CMD.CLR_STATS).";
+        field { sw = r; hw = w; } count[32];
+    } HITS @ 0x010;
+    reg { name = "Misses";
+        field { sw = r; hw = w; } count[32];
+    } MISSES @ 0x014;
+    reg { name = "Write-backs";
+        desc = "Dirty lines written to memory (evictions and maintenance).";
+        field { sw = r; hw = w; } count[32];
+    } WRITEBACKS @ 0x018;
+    reg { name = "Geometry";
+        field { sw = r; hw = na; } size_kib[16] = 64;
+        field { sw = r; hw = na; } ways[8] = 4;
+        field { sw = r; hw = na; } line_bytes[8] = 32;
+    } GEOMETRY @ 0x01C;
+};
