@@ -1,0 +1,44 @@
+# CX-1 memory hierarchy (ADR 0007): lint, register freshness, SDRAM controller vs model, the
+# L1+L2+SDRAM stack against the flat reference memory, the latency table, and the mutants.
+# Its own workflow file so other CI jobs are untouched.
+name: cx-mem
+on:
+  push:
+  pull_request:
+jobs:
+  cx-mem:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cache Verilator 5.054
+        id: vl
+        uses: actions/cache@v4
+        with:
+          path: /opt/verilator-5.054
+          key: verilator-5.054-${{ runner.os }}
+      - name: Toolchain (scripts/setup-toolchain.sh)
+        run: scripts/setup-toolchain.sh
+      - name: Lint (all RTL, includes lint-mem)
+        run: PATH=/opt/verilator-5.054/bin:$PATH make lint
+      - name: Register artefacts up to date
+        run: make regs-check
+      - name: SDRAM controller vs model (25 and 133 MHz)
+        run: PATH=/opt/verilator-5.054/bin:$PATH make test-mem-sdram
+      - name: Memory stack, random two-hart runs
+        run: PATH=/opt/verilator-5.054/bin:$PATH make test-mem-stack
+      - name: Latency table
+        run: PATH=/opt/verilator-5.054/bin:$PATH make mem-latency
+      - name: Mutants must be killed
+        run: PATH=/opt/verilator-5.054/bin:$PATH make mutate-mem
+      - name: Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cx-mem-logs
+          path: build/mem/**/*.log
