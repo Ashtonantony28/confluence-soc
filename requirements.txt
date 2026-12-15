@@ -8,3 +8,4 @@ pyyaml
 numpy
 pytest
 cocotb==2.1.0
+pillow

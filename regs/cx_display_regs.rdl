@@ -1,0 +1,39 @@
+// cx_display_regs: CX-1 display engine CSRs at 0x1005_0000 (docs/computer/PERIPHERALS.md).
+// Firmware sets FB_BASE / STRIDE / CTRL once; Linux then uses the framebuffer as
+// "simple-framebuffer" (no driver for this block is needed). FB_BASE and STRIDE must be
+// multiples of 64 bytes (one 8-beat burst); the low six bits are ignored.
+addrmap cx_display_regs {
+    name = "CX-1 display engine";
+    default regwidth = 32;
+
+    reg { name = "Control";
+        desc = "Changes take effect at the start of the next frame (vertical blank).";
+        field { sw = rw; hw = r; } enable[1] = 0;
+        field { desc = "0: 640x480, 1: 320x240 pixel-doubled"; sw = rw; hw = r; } mode[1] = 0;
+        field { sw = rw; hw = r; } vsync_ie[1] = 0;
+    } CTRL @ 0x000;
+    reg { name = "Framebuffer base address";
+        field { sw = rw; hw = r; } addr[32] = 0;
+    } FB_BASE @ 0x004;
+    reg { name = "Line stride in bytes";
+        field { sw = rw; hw = r; } bytes[16] = 1280;
+    } STRIDE @ 0x008;
+    reg { name = "Status";
+        field { desc = "Vertical blank started (interrupt, W1C)";
+                sw = rw; onwrite = woclr; hw = r; hwset; } vsync[1] = 0;
+        field { desc = "An underflow happened (W1C)";
+                sw = rw; onwrite = woclr; hw = r; hwset; } underflow[1] = 0;
+        field { desc = "In vertical blank"; sw = r; hw = w; } vblank[1];
+    } STATUS @ 0x00C;
+    reg { name = "Underflow pixel count";
+        desc = "Active pixels shown black because the line FIFO was empty. Write to set.";
+        field { sw = rw; hw = r; counter; } count[32] = 0;
+    } UNDERFLOW @ 0x010;
+    reg { name = "Active resolution";
+        field { sw = r; hw = w; } width[16];
+        field { sw = r; hw = w; } height[16];
+    } RESOLUTION @ 0x014;
+    reg { name = "Frame counter";
+        field { sw = r; hw = r; counter; } count[32] = 0;
+    } FRAME @ 0x018;
+};

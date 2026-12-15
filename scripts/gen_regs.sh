@@ -19,11 +19,16 @@ peakrdl regblock cf_mailbox.rdl -o "$OUT/rtl" --cpuif apb4-flat $RB_OPTS
 # CX-1 blocks (docs/computer/): the L2 maintenance CSRs (ADR 0007) plus their firmware header.
 peakrdl regblock cx_l2_ctl.rdl -o "$OUT/rtl" --cpuif axi4-lite-flat $RB_OPTS
 peakrdl c-header cx_l2_ctl.rdl -o "$OUT/c/cx_l2_ctl.h"
+# CX-1 generated CSR blocks sit behind the peripheral subsystem's APB decoder (ADR 0008).
+for b in cx_sys_ctrl_regs cx_hart1_ctl_regs cx_display_regs; do
+  peakrdl regblock "$b.rdl" -o "$OUT/rtl" --cpuif apb4-flat $RB_OPTS
+done
 peakrdl uvm confluence_soc.rdl -o "$OUT/ral/confluence_soc_ral_pkg.sv"
 # Post-process (ADR 0004 allows this, hand edits are not allowed): peakrdl-uvm creates maps with
 # UVM_NO_ENDIAN, which Accellera UVM 1800.2-2017 rejects on every access (MAPNOENDIANESS) even
 # when register and bus widths match. AXI4/AXI4-Lite/APB are little-endian.
 sed -i 's/UVM_NO_ENDIAN/UVM_LITTLE_ENDIAN/g' "$OUT/ral/confluence_soc_ral_pkg.sv"
 peakrdl c-header confluence_soc.rdl -o "$OUT/c/confluence_soc.h"
+peakrdl c-header cx1_periph.rdl -o "$OUT/c/cx1_periph.h"
 [ -n "${HTML:-}" ] && peakrdl html confluence_soc.rdl -o "$OUT/html" >/dev/null
 true

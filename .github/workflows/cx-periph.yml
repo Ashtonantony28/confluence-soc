@@ -1,0 +1,44 @@
+# CX-1 peripheral subsystem (ADR 0008): lint, register flow, cocotb tests, mutants.
+# Standalone job: it touches no other workflow. Toolchain per ADR 0005 (Verilator 5.054).
+name: cx-periph
+on:
+  push:
+    paths: ["rtl/**", "regs/**", "tb/cx_periph/**", "sim/lint/**", "scripts/gen_regs.sh",
+            "Makefile", "requirements.txt", ".github/workflows/cx-periph.yml"]
+  pull_request:
+    paths: ["rtl/**", "regs/**", "tb/cx_periph/**", "sim/lint/**", "scripts/gen_regs.sh",
+            "Makefile", "requirements.txt", ".github/workflows/cx-periph.yml"]
+jobs:
+  periph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Cache Verilator 5.054
+        uses: actions/cache@v4
+        with:
+          path: /opt/verilator-5.054
+          key: verilator-5.054-${{ runner.os }}
+      - name: Toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq help2man flex bison libfl-dev autoconf ccache make g++ >/dev/null
+          if [ ! -x /opt/verilator-5.054/bin/verilator ]; then
+            git clone -q --depth 1 -b v5.054 https://github.com/verilator/verilator /tmp/vl
+            (cd /tmp/vl && autoconf && ./configure -q --prefix=/opt/verilator-5.054 && make -j"$(nproc)" >/dev/null && sudo make install >/dev/null)
+          fi
+          echo /opt/verilator-5.054/bin >> "$GITHUB_PATH"
+          pip install -q -r requirements.txt
+      - name: Lint (Verilator -Wall)
+        run: make lint
+      - name: Generated registers up to date
+        run: make regs-check
+      - name: cocotb tests
+        run: make test-periph PJ=2
+      - name: Display PNG matches the committed one
+        run: git diff --exit-code docs/computer/media/
+      - name: Mutants are killed
+        run: make mutate-periph

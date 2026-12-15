@@ -84,6 +84,8 @@ Everything below 0x8000_0000 is uncached device memory except the boot ROM and o
 
 PLIC sources: 1 UART0, 2 UART1, 3 SPI0, 4 SPI1, 5 SPI2, 6 I2C0, 7 GPIO, 8 display vsync, 9 GPU
 done, 10 NPU done, 11 hart 1 mailbox, 12 USB (MAX3421E INT pin), 13 Ethernet (W5500 INT pin).
+GPIO pins 1-15 use sources 14-28 (gpio-sifive needs one interrupt per pin; ADR 0008). Block
+register maps, device tree and pins: [PERIPHERALS.md](PERIPHERALS.md).
 
 Boot convention: both harts reset to the boot ROM. Hart 0 jumps to 0x8000_0000 in M-mode with
 a0 = hartid and a1 = address of a device tree blob held in the boot ROM; hart 1 parks in the ROM

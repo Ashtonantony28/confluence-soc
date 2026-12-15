@@ -6,7 +6,11 @@ RTL_LIB := rtl/lib/cf_fifo.sv rtl/lib/cf_rr_arb.sv
 .PHONY: lint smoke-build vip-test test-xbar test-bridge formal-xbar formal-xbar-bmc \
         regs regs-check regs-html test-ral nanoxl-traces test-nanoxl spikemesh-traces test-spikemesh mutate-router \
         cpu-traces test-cpu-axi lint-mem test-mem test-mem-stack test-mem-sdram mem-latency mutate-mem \
-        test-xbar-50 regress clean
+        test-xbar-50 test-periph mutate-periph regress clean
+# CX-1 peripherals (ADR 0008): every module is linted as its own top, then the subsystem.
+CX_LINT_TOPS := cx_fifo cx_apb_decoder cx_clint cx_plic cx_uart_tx cx_uart_rx cx_uart16550 \
+                cx_spi cx_i2c_bit cx_i2c cx_gpio cx_sys_ctrl cx_hart1_ctl cx_vga_timing cx_display \
+                cx_periph_subsystem
 GEN_BLOCKS := cf_sys_ctrl cf_irq_ctrl cf_timer cf_dma_csr cf_spikemesh_ctl cf_mailbox
 
 # Verilator -Wall on every new RTL block (upstream IPs are linted in their own repos).
@@ -16,6 +20,8 @@ lint:
 	$(VERILATOR) --lint-only -Wall $(RTL_LIB) rtl/bridge/axil2apb.sv --top-module axil2apb
 	$(VERILATOR) --lint-only -Wall rtl/bridge/vortex_axi_bridge.sv --top-module vortex_axi_bridge
 	$(VERILATOR) --lint-only -Wall rtl/lib/cf_clk_gate.sv --top-module cf_clk_gate
+	for t in $(CX_LINT_TOPS); do $(VERILATOR) --lint-only -Wall sim/lint/cx_periph.vlt \
+	  sim/lint/peakrdl.vlt -f rtl/periph/files.f --top-module $$t || exit 1; done
 	for b in $(GEN_BLOCKS); do $(VERILATOR) --lint-only -Wall sim/lint/peakrdl.vlt \
 	  regs/gen/rtl/$${b}_pkg.sv regs/gen/rtl/$$b.sv --top-module $$b || exit 1; done
 	$(MAKE) --no-print-directory lint-mem
@@ -103,7 +109,19 @@ mutate-mem:
 	python3 tb/mem/run_mem.py sdram133 --seeds 1 --blocks 20 --define MUTANT_CX_SDRAM_TRCD --expect-fail
 	python3 tb/mem/run_mem.py sdram --seeds 1 --blocks 20 --define MUTANT_CX_SDRAM_NOREF --expect-fail
 
-regress: lint regs-check vip-test test-xbar test-bridge test-ral test-nanoxl test-spikemesh test-cpu-axi test-mem
+# CX-1 peripherals: cocotb block tests + the subsystem test (docs/computer/PERIPHERALS.md).
+# PJ jobs in parallel (the container is shared; each Verilator build also uses 2 jobs).
+PJ ?= 2
+test-periph:
+	python3 tb/cx_periph/check_dts.py
+	python3 tb/cx_periph/run.py -j $(PJ)
+# every mutant must be killed by its bench (run.py --expect-fail passes iff the bench fails)
+mutate-periph:
+	python3 tb/cx_periph/run.py --expect-fail --only plic --define MUTANT_PLIC_COMPLETE_ANY
+	python3 tb/cx_periph/run.py --expect-fail --only uart --define MUTANT_UART_NO_TIMEOUT
+	python3 tb/cx_periph/run.py --expect-fail --only spi  --define MUTANT_SPI_RXWM_GE
+
+regress: lint regs-check vip-test test-xbar test-bridge test-ral test-nanoxl test-spikemesh test-cpu-axi test-mem test-periph
 
 clean:
 	rm -rf build reports formal/xbar/xbar_bmc formal/xbar/xbar_prove formal/xbar/xbar_pdr
