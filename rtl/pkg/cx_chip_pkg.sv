@@ -34,7 +34,7 @@ package cx_chip_pkg;
 
   localparam logic [AW-1:0] BOOTROM_BASE = 32'h0000_1000;
   localparam int            BOOTROM_BYTES = 16384;
-  localparam int            DTB_BYTES     = 8192;   // SPEC v0.4 says 4 KiB: too small for the full tree (ADR 0010)
+  localparam int            DTB_BYTES     = 8192;   // SPEC v0.5 sec. 4: 0x8000-0x9FFF (ADR 0010)
   localparam int            SRAM_BYTES    = 65536;
 
   // ---- harts: both reset into the boot ROM; hart 1 has its own entry (its M-mode CSR file has
