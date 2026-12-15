@@ -1,0 +1,11 @@
+`verilator_config
+// CX-1 chip-top lint (ADR 0010): upstream IPs (third_party/) are linted in their own repos
+// (CLAUDE.md rule 4); their warnings are not this repo's to fix, so they are waived here only.
+lint_off -file "*third_party/*"
+// confluence_xbar computes each target's AWVALID/ARVALID and each master's READY in one
+// always_comb; a slave whose AWREADY looks at ARVALID (cx_axi_mem, cx_sdram_ctrl, axi2axil
+// arbitrate the two channels) then forms a block-level false loop (no real combinational
+// cycle: READY never feeds back into the same target's VALID). Waived for these files only.
+lint_off -rule UNOPTFLAT -file "*rtl/mem/cx_axi_mem.sv"
+lint_off -rule UNOPTFLAT -file "*rtl/mem/cx_sdram_ctrl.sv"
+lint_off -rule UNOPTFLAT -file "*rtl/bridge/axi2axil.sv"
