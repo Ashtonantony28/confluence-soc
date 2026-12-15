@@ -6,6 +6,8 @@
 |---|---|---|
 | `cf_sys_ctrl`, `cf_irq_ctrl`, `cf_timer`, `cf_dma_csr`, `cf_spikemesh_ctl` | new AXI4-Lite blocks | `gen/rtl/` (PeakRDL regblock) |
 | `cf_mailbox` | new APB block | `gen/rtl/` |
+| `cx_sys_ctrl_regs`, `cx_hart1_ctl_regs`, `cx_display_regs` | CX-1 APB blocks (ADR 0007) | `gen/rtl/` |
+| `cx1_periph` | CX-1 generated blocks in the CX-1 map | `gen/c/cx1_periph.h` |
 | `nanoxl_csr`, `mlacc_csr` | audit descriptions of the existing IP maps | RAL only |
 | `confluence_soc` | SoC address map (all of the above) | `gen/ral/` (UVM), `gen/c/` (C header), HTML via `make regs-html` |
 
