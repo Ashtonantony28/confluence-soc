@@ -25,4 +25,20 @@ addrmap cx_sys_ctrl_regs {
         desc = "Free for firmware; survives nothing but is never touched by hardware.";
         field { sw = rw; hw = na; } value[32] = 0;
     } SCRATCH[4] @ 0x010 += 4;
+    reg { name = "DMA master bus errors";
+        desc = "Set when a DMA master (GPU, NPU, display) receives SLVERR/DECERR; W1C. Any set bit
+                raises PLIC source 15 (Ferrite SPEC v0.4 sec. 4, ADR 0010).";
+        field { sw = rw; onwrite = woclr; hw = r; hwset; } gpu[1] = 0;
+        field { sw = rw; onwrite = woclr; hw = r; hwset; } npu[1] = 0;
+        field { sw = rw; onwrite = woclr; hw = r; hwset; } disp[1] = 0;
+    } DMA_ERR @ 0x020;
+    reg { name = "Hardware configuration";
+        desc = "Present bits and the hart count of this build (SPEC 6.2 HW_CFG).";
+        field { desc = "GPU present"; sw = r; hw = w; } gpu[1];
+        field { desc = "NPU present"; sw = r; hw = w; } npu[1];
+        field { desc = "FPU (F/D) on hart 0"; sw = r; hw = w; } fpu[1];
+        field { desc = "Sv39 MMU on hart 0"; sw = r; hw = w; } mmu[1];
+        field { desc = "RVV on hart 0"; sw = r; hw = w; } rvv[1];
+        field { desc = "Number of harts"; sw = r; hw = w; } harts[11:8];
+    } HW_CFG @ 0x024;
 };

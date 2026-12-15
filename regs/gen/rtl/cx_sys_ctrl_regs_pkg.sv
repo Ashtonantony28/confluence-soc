@@ -5,7 +5,7 @@ package cx_sys_ctrl_regs_pkg;
 
     localparam CX_SYS_CTRL_REGS_DATA_WIDTH = 32;
     localparam CX_SYS_CTRL_REGS_MIN_ADDR_WIDTH = 12;
-    localparam CX_SYS_CTRL_REGS_SIZE = 'h20;
+    localparam CX_SYS_CTRL_REGS_SIZE = 'h28;
 
     typedef struct {
         logic [1:0] next;
@@ -16,7 +16,60 @@ package cx_sys_ctrl_regs_pkg;
     } cx_sys_ctrl_regs__BOOT_MODE__in_t;
 
     typedef struct {
+        logic hwset;
+    } cx_sys_ctrl_regs__DMA_ERR__gpu__in_t;
+
+    typedef struct {
+        logic hwset;
+    } cx_sys_ctrl_regs__DMA_ERR__npu__in_t;
+
+    typedef struct {
+        logic hwset;
+    } cx_sys_ctrl_regs__DMA_ERR__disp__in_t;
+
+    typedef struct {
+        cx_sys_ctrl_regs__DMA_ERR__gpu__in_t gpu;
+        cx_sys_ctrl_regs__DMA_ERR__npu__in_t npu;
+        cx_sys_ctrl_regs__DMA_ERR__disp__in_t disp;
+    } cx_sys_ctrl_regs__DMA_ERR__in_t;
+
+    typedef struct {
+        logic next;
+    } cx_sys_ctrl_regs__HW_CFG__gpu__in_t;
+
+    typedef struct {
+        logic next;
+    } cx_sys_ctrl_regs__HW_CFG__npu__in_t;
+
+    typedef struct {
+        logic next;
+    } cx_sys_ctrl_regs__HW_CFG__fpu__in_t;
+
+    typedef struct {
+        logic next;
+    } cx_sys_ctrl_regs__HW_CFG__mmu__in_t;
+
+    typedef struct {
+        logic next;
+    } cx_sys_ctrl_regs__HW_CFG__rvv__in_t;
+
+    typedef struct {
+        logic [3:0] next;
+    } cx_sys_ctrl_regs__HW_CFG__harts__in_t;
+
+    typedef struct {
+        cx_sys_ctrl_regs__HW_CFG__gpu__in_t gpu;
+        cx_sys_ctrl_regs__HW_CFG__npu__in_t npu;
+        cx_sys_ctrl_regs__HW_CFG__fpu__in_t fpu;
+        cx_sys_ctrl_regs__HW_CFG__mmu__in_t mmu;
+        cx_sys_ctrl_regs__HW_CFG__rvv__in_t rvv;
+        cx_sys_ctrl_regs__HW_CFG__harts__in_t harts;
+    } cx_sys_ctrl_regs__HW_CFG__in_t;
+
+    typedef struct {
         cx_sys_ctrl_regs__BOOT_MODE__in_t BOOT_MODE;
+        cx_sys_ctrl_regs__DMA_ERR__in_t DMA_ERR;
+        cx_sys_ctrl_regs__HW_CFG__in_t HW_CFG;
     } cx_sys_ctrl_regs__in_t;
 
     typedef struct {
@@ -29,6 +82,25 @@ package cx_sys_ctrl_regs_pkg;
     } cx_sys_ctrl_regs__TEST__out_t;
 
     typedef struct {
+        logic value;
+    } cx_sys_ctrl_regs__DMA_ERR__gpu__out_t;
+
+    typedef struct {
+        logic value;
+    } cx_sys_ctrl_regs__DMA_ERR__npu__out_t;
+
+    typedef struct {
+        logic value;
+    } cx_sys_ctrl_regs__DMA_ERR__disp__out_t;
+
+    typedef struct {
+        cx_sys_ctrl_regs__DMA_ERR__gpu__out_t gpu;
+        cx_sys_ctrl_regs__DMA_ERR__npu__out_t npu;
+        cx_sys_ctrl_regs__DMA_ERR__disp__out_t disp;
+    } cx_sys_ctrl_regs__DMA_ERR__out_t;
+
+    typedef struct {
         cx_sys_ctrl_regs__TEST__out_t TEST;
+        cx_sys_ctrl_regs__DMA_ERR__out_t DMA_ERR;
     } cx_sys_ctrl_regs__out_t;
 endpackage

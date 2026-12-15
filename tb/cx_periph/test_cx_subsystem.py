@@ -9,12 +9,13 @@ from cxtb import Axi4Master, AxiReadMemory, start
 CLINT, PLIC = 0x0200_0000, 0x0C00_0000
 UART0, UART1, SPI0, SPI1, SPI2 = 0x1000_0000, 0x1000_1000, 0x1001_0000, 0x1001_1000, 0x1001_2000
 I2C0, GPIO, SYSCTL, DISP, HART1 = 0x1002_0000, 0x1003_0000, 0x1004_0000, 0x1005_0000, 0x1007_0000
+I2S = 0x1008_0000
 OKAY, SLVERR = 0, 2
 CTX_S = 1                                    # hart 0 S-mode context (Linux)
 
 
 async def setup(dut):
-    for n in ("irq_gpu", "irq_npu", "spi0_miso", "spi1_miso", "spi2_miso", "gpio_i", "boot_pins"):
+    for n in ("irq_gpu", "irq_npu", "dma_err", "hw_cfg", "spi0_miso", "spi1_miso", "spi2_miso", "gpio_i", "boot_pins"):
         getattr(dut, n).value = 0
     for n in ("usb_int_n", "eth_int_n", "i2c_scl_i", "i2c_sda_i"):
         getattr(dut, n).value = 1
@@ -56,8 +57,9 @@ async def memory_map(dut):
     # byte access to the 16550 scratch register (reg-shift 2)
     await wr(axi, UART0 + 0x1C, 0xA5, size=0)
     assert await rd(axi, UART0 + 0x1C, size=0) == 0xA5
+    assert await rd(axi, I2S + 0x4) == 3                      # I2S CLK_DIV reset (48.83 kHz)
     # holes: L2 control and GPU windows are not in this block -> SLVERR (access fault)
-    for hole in (0x1006_0000, 0x1100_0000, 0x1008_0000, 0x0300_0000):
+    for hole in (0x1006_0000, 0x1100_0000, 0x1009_0000, 0x0300_0000):
         _, resp = await axi.read(hole)
         assert resp == SLVERR, f"{hole:#x} resp {resp}"
         assert await axi.write(hole, 0) == SLVERR
@@ -124,13 +126,24 @@ async def plic_source_numbers(dut):
         pass
     await expect_source(dut, axi, 6)
     await wr(axi, I2C0 + 0x10, 0x01)
-    # 7 and 14..28: GPIO pin 0 and pins 1..15, rise interrupts
+    # 14: I2S FIFO below half (empty FIFO, irq_en)
+    await wr(axi, I2S + 0x0, 0b10)
+    await expect_source(dut, axi, 14)
+    await wr(axi, I2S + 0x0, 0)
+    # 15: DMA master bus error (GPU pulse; sticky in sys_ctrl DMA_ERR until W1C)
+    dut.dma_err.value = 1
+    await RisingEdge(dut.clk)
+    dut.dma_err.value = 0
+    await ClockCycles(dut.clk, 2)
+    await expect_source(dut, axi, 15)
+    await wr(axi, SYSCTL + 0x20, 0x7)
+    # 7 and 16..30: GPIO pin 0 and pins 1..15, rise interrupts (Ferrite SPEC v0.4)
     await wr(axi, GPIO + 0x04, 0xFFFF)
     await wr(axi, GPIO + 0x18, 0xFFFF)
     for pin in range(16):
         dut.gpio_i.value = 1 << pin
         await ClockCycles(dut.clk, 4)
-        await expect_source(dut, axi, 7 if pin == 0 else 13 + pin)
+        await expect_source(dut, axi, 7 if pin == 0 else 15 + pin)
         await wr(axi, GPIO + 0x1C, 0xFFFF)
         dut.gpio_i.value = 0
         await ClockCycles(dut.clk, 4)

@@ -20,7 +20,7 @@ peakrdl regblock cf_mailbox.rdl -o "$OUT/rtl" --cpuif apb4-flat $RB_OPTS
 peakrdl regblock cx_l2_ctl.rdl -o "$OUT/rtl" --cpuif axi4-lite-flat $RB_OPTS
 peakrdl c-header cx_l2_ctl.rdl -o "$OUT/c/cx_l2_ctl.h"
 # CX-1 generated CSR blocks sit behind the peripheral subsystem's APB decoder (ADR 0008).
-for b in cx_sys_ctrl_regs cx_hart1_ctl_regs cx_display_regs; do
+for b in cx_sys_ctrl_regs cx_hart1_ctl_regs cx_display_regs cx_i2s_regs; do
   peakrdl regblock "$b.rdl" -o "$OUT/rtl" --cpuif apb4-flat $RB_OPTS
 done
 # Prism GPU CSRs (ADR 0009): its 64 KiB window decodes the low 16 address bits, so the block is

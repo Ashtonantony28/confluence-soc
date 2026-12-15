@@ -1,6 +1,6 @@
 // cx_periph_subsystem.sv: every CX-1 peripheral behind one AXI4 slave port (ADR 0008).
 //   AXI4 slave -> axi2axil -> axil2apb -> cx_apb_decoder -> CLINT, PLIC, UART x2, SPI x3, I2C,
-//   GPIO, sys_ctrl, display CSRs, hart 1 control
+//   GPIO, sys_ctrl, display CSRs, hart 1 control, I2S
 // The slave port takes full physical addresses and owns the windows of ARCHITECTURE.md sec. 3
 // listed in cx_periph_pkg (SLV_BASE / SLV_MASK); anything else inside the windows the chip
 // crossbar routes here answers SLVERR. Suggested crossbar entry: the last slave port with
@@ -9,7 +9,8 @@
 // The display engine's framebuffer reads leave on a separate AXI4 read-only master port.
 // PLIC sources are wired as cx_periph_pkg says: 1 UART0, 2 UART1, 3-5 SPI0-2, 6 I2C0, 7 GPIO
 // pin 0, 8 display vsync, 9 GPU, 10 NPU, 11 hart 1 mailbox, 12 USB INT#, 13 Ethernet INT#,
-// 14-28 GPIO pins 1-15, 29-31 unused.
+// 14 I2S FIFO low, 15 DMA master bus error (sys_ctrl DMA_ERR), 16-30 GPIO pins 1-15, 31 unused
+// (Ferrite SPEC v0.4 sec. 4, ADR 0010). I2S audio out (0x1008_0000) is APB slave 12.
 `default_nettype none
 module cx_periph_subsystem
   import cx_periph_pkg::*;
@@ -82,6 +83,8 @@ module cx_periph_subsystem
   // ---- on-chip interrupt inputs (level, synchronous)
   input  logic                irq_gpu,
   input  logic                irq_npu,
+  input  logic [1:0]          dma_err,     // pulses: GPU (0) / NPU (1) master got SLVERR/DECERR
+  input  logic [15:0]         hw_cfg,      // sys_ctrl HW_CFG value
   output logic [PLIC_NSRC:0]  irq_src,     // PLIC source vector, for observation
   // ---- simulation / board control (sifive_test finisher)
   output logic                test_pass,
@@ -123,7 +126,10 @@ module cx_periph_subsystem
   output logic                vid_hsync,
   output logic                vid_vsync,
   output logic                vid_de,
-  output logic                vid_pclk_en
+  output logic                vid_pclk_en,
+  output logic                i2s_bclk,
+  output logic                i2s_lrclk,
+  output logic                i2s_sd
 );
   // ---------------------------------------------------------------- AXI4 -> AXI-Lite -> APB
   logic [AW-1:0]   l_awaddr, l_araddr;
@@ -178,6 +184,9 @@ module cx_periph_subsystem
   // ---------------------------------------------------------------- interrupt sources
   logic [GPIO_N-1:0] gpio_irq;
   logic uart0_irq, uart1_irq, spi0_irq, spi1_irq, spi2_irq, i2c_irq, disp_irq, mbox_irq;
+  logic i2s_irq, dmaerr_irq;
+  logic disp_rerr;                       // display read error (counts as a DMA bus error)
+  assign disp_rerr = m_disp_rvalid && m_disp_rready && m_disp_rresp[1];
   logic [1:0] usb_s, eth_s;              // INT# pin synchronisers
   always_ff @(posedge clk) begin
     if (!rst_n) begin usb_s <= '1; eth_s <= '1; end
@@ -199,6 +208,8 @@ module cx_periph_subsystem
     irq_src[SRC_MBOX]  = mbox_irq;
     irq_src[SRC_USB]   = !usb_s[1];
     irq_src[SRC_ETH]   = !eth_s[1];
+    irq_src[SRC_I2S]   = i2s_irq;
+    irq_src[SRC_DMAERR] = dmaerr_irq;
     for (int p = 1; p < GPIO_N; p++) irq_src[SRC_GPIO1 + p - 1] = gpio_irq[p];
   end
 
@@ -267,7 +278,8 @@ module cx_periph_subsystem
     .clk(clk), .rst_n(rst_n), .psel(s_psel[S_SYSCTL]), .penable(penable), .pwrite(pwrite),
     .pprot(pprot), .paddr(paddr[PAGE_AW-1:0]), .pwdata(pwdata), .pstrb(pstrb),
     .pready(s_pready[S_SYSCTL]), .prdata(s_prdata[S_SYSCTL]), .pslverr(s_pslverr[S_SYSCTL]),
-    .boot_pins(boot_pins), .test_pass(test_pass), .test_fail(test_fail), .test_code(test_code),
+    .boot_pins(boot_pins), .dma_err({disp_rerr, dma_err}), .hw_cfg(hw_cfg),
+    .dma_err_irq(dmaerr_irq), .test_pass(test_pass), .test_fail(test_fail), .test_code(test_code),
     .test_reset(test_reset));
 
   cx_display #(.DW(DISP_DW), .IDW(DISP_IDW)) u_disp (
@@ -288,5 +300,11 @@ module cx_periph_subsystem
     .pready(s_pready[S_HART1]), .prdata(s_prdata[S_HART1]), .pslverr(s_pslverr[S_HART1]),
     .release_h1(hart1_run), .start_pc(hart1_start_pc), .mbox_irq(mbox_irq),
     .h1_irq(hart1_mbox_irq));
+
+  cx_i2s u_i2s (
+    .clk(clk), .rst_n(rst_n), .psel(s_psel[S_I2S]), .penable(penable), .pwrite(pwrite),
+    .pprot(pprot), .paddr(paddr[PAGE_AW-1:0]), .pwdata(pwdata), .pstrb(pstrb),
+    .pready(s_pready[S_I2S]), .prdata(s_prdata[S_I2S]), .pslverr(s_pslverr[S_I2S]),
+    .i2s_bclk(i2s_bclk), .i2s_lrclk(i2s_lrclk), .i2s_sd(i2s_sd), .irq(i2s_irq));
 endmodule
 `default_nettype wire

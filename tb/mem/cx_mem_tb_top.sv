@@ -182,7 +182,7 @@ module cx_mem_tb_top #(
 
   cx_mem_subsys #(.IDW(MIDW), .INV_TAG_BITS(INV_TAG_BITS), .WB_DEPTH(WB_DEPTH)) u_mem (
     .clk(clk), .rst_n(rst_n),
-    .h0_imem_addr(h0_imem_addr), .h0_imem_rdata(h0_imem_rdata), .h0_imem_err(h0_imem_err),
+    .h0_imem_req(1'b1), .h0_imem_addr(h0_imem_addr), .h0_imem_rdata(h0_imem_rdata), .h0_imem_err(h0_imem_err),
     .h0_dmem_req(h0_dmem_req), .h0_dmem_we(h0_dmem_we), .h0_dmem_addr(h0_dmem_addr),
     .h0_dmem_size(h0_dmem_size), .h0_dmem_wdata(h0_dmem_wdata), .h0_dmem_rdata(h0_dmem_rdata),
     .h0_dmem_err(h0_dmem_err), .h0_fencei(h0_fencei), .h0_stall(h0_stall), .h0_wb_err(h0_wb_err),

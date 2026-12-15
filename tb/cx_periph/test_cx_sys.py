@@ -12,6 +12,8 @@ DB_H1, DB_H1_ACK, DB_H0, DB_H0_ACK, IE = 0x30, 0x34, 0x38, 0x3C, 0x40
 
 async def setup(dut):
     dut.boot_pins.value = 0b10
+    dut.dma_err.value = 0
+    dut.hw_cfg.value = 0
     await start(dut)
     return Apb(dut, "sys_"), Apb(dut, "h1_")
 
@@ -57,6 +59,27 @@ async def sys_ctrl(dut):
     assert await sys.read(TEST) == 0
     _, err = await sys.read_err(0x100)
     assert err, "unmapped word -> PSLVERR (regblock --err-if-bad-addr)"
+
+
+@cocotb.test()
+async def dma_err_and_hw_cfg(dut):
+    """DMA_ERR (0x20): each master's error pulse sets its sticky bit and the PLIC 15 line;
+    W1C clears it. HW_CFG (0x24) reads the tied value."""
+    sys, _ = await setup(dut)
+    dut.hw_cfg.value = 0x0209
+    await ClockCycles(dut.clk, 1)
+    assert await sys.read(0x24) == 0x0209
+    assert await sys.read(0x20) == 0 and int(dut.dma_err_irq.value) == 0
+    for bit in range(3):
+        dut.dma_err.value = 1 << bit
+        await ClockCycles(dut.clk, 1)
+        dut.dma_err.value = 0
+        await ClockCycles(dut.clk, 2)
+        assert await sys.read(0x20) == 1 << bit
+        assert int(dut.dma_err_irq.value) == 1
+        await sys.write(0x20, 1 << bit)
+        await ClockCycles(dut.clk, 1)
+        assert await sys.read(0x20) == 0 and int(dut.dma_err_irq.value) == 0
 
 
 @cocotb.test()

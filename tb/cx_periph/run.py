@@ -42,6 +42,8 @@ BENCHES = {
     "spi":     ("cx_spi", SPI, "test_cx_spi"),
     "i2c":     ("cx_i2c", I2C, "test_cx_i2c"),
     "gpio":    ("cx_gpio", [P / "cx_gpio.sv"], "test_cx_gpio"),
+    "i2s":     ("cx_i2s", [G / "cx_i2s_regs_pkg.sv", G / "cx_i2s_regs.sv", P / "cx_fifo.sv",
+                           P / "cx_i2s.sv"], "test_cx_i2s"),
     "subsys":  ("cx_periph_subsystem",
                 [ROOT / l.strip() for l in (ROOT / "rtl/periph/files.f").read_text().splitlines()
                  if l.strip() and not l.startswith("#")], "test_cx_subsystem"),

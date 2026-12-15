@@ -6,9 +6,10 @@ RTL_LIB := rtl/lib/cf_fifo.sv rtl/lib/cf_rr_arb.sv
 .PHONY: lint smoke-build vip-test test-xbar test-bridge formal-xbar formal-xbar-bmc \
         regs regs-check regs-html test-ral nanoxl-traces test-nanoxl spikemesh-traces test-spikemesh mutate-router \
         cpu-traces test-cpu-axi lint-mem test-mem test-mem-stack test-mem-sdram mem-latency mutate-mem \
-        test-xbar-50 test-periph mutate-periph lint-gpu test-gpu mutate-gpu regress clean
+        test-xbar-50 test-periph mutate-periph lint-gpu test-gpu mutate-gpu sw-gen sw-gen-check lint-chip \
+        chip-build test-chip regress clean
 # CX-1 peripherals (ADR 0008): every module is linted as its own top, then the subsystem.
-CX_LINT_TOPS := cx_fifo cx_apb_decoder cx_clint cx_plic cx_uart_tx cx_uart_rx cx_uart16550 \
+CX_LINT_TOPS := cx_fifo cx_apb_decoder cx_clint cx_plic cx_uart_tx cx_uart_rx cx_uart16550 cx_i2s \
                 cx_spi cx_i2c_bit cx_i2c cx_gpio cx_sys_ctrl cx_hart1_ctl cx_vga_timing cx_display \
                 cx_periph_subsystem
 GEN_BLOCKS := cf_sys_ctrl cf_irq_ctrl cf_timer cf_dma_csr cf_spikemesh_ctl cf_mailbox
@@ -26,6 +27,7 @@ lint:
 	  regs/gen/rtl/$${b}_pkg.sv regs/gen/rtl/$$b.sv --top-module $$b || exit 1; done
 	$(MAKE) --no-print-directory lint-mem
 	$(MAKE) --no-print-directory lint-gpu
+	$(MAKE) --no-print-directory lint-chip
 	@echo "lint clean"
 
 # M0: Vortex-V SoC + MLACC + NanoXL + SpikeMesh in one Verilator model.
@@ -144,7 +146,28 @@ mutate-gpu:
 	python3 tb/gpu/run.py --only isa --define MUTANT_PRISM_LANE_ORDER --expect-fail
 	python3 tb/gpu/run.py --only isa --define MUTANT_PRISM_NO_DINV --expect-fail
 
-regress: lint regs-check vip-test test-xbar test-bridge test-ral test-nanoxl test-spikemesh test-cpu-axi test-mem test-periph test-gpu
+# CX-1 chip top (ADR 0010, docs/computer/INTEGRATION.md). Upstream IP warnings are waived in
+# sim/lint/cx_chip.vlt; every CX-1 block, the chip top and both GPU/NPU configurations are -Wall clean.
+CHIP_LINT := $(VERILATOR) --lint-only -Wall sim/lint/cx_chip.vlt sim/lint/prism.vlt sim/lint/peakrdl.vlt sim/lint/cx_periph.vlt \
+             -Ithird_party/nanoxl-accelerator/rtl -f rtl/chip/nanoxl.f -f rtl/chip/files.f --top-module
+lint-chip:
+	$(CHIP_LINT) cx1_chip
+	$(CHIP_LINT) cx1_chip -GGPU=0 -GNPU=0
+	$(CHIP_LINT) cx_axi_dnsize
+	@echo "lint-chip clean"
+# Software contract: cx1_map.h, cx1_regs.h, cx1_rdl.h, cx1.dts/.dtb from the RTL packages + RDL.
+sw-gen:
+	python3 scripts/gen_cx1_sw.py
+sw-gen-check:
+	python3 scripts/gen_cx1_sw.py --check
+# Chip model (Verilator) and the chip-level C tests (sw/tests). CHIP_ARGS e.g. -GNPU=0.
+CHIP_DIR ?= build/chip
+chip-build:
+	tb/chip/build.sh $(CHIP_DIR) $(CHIP_ARGS)
+test-chip: chip-build
+	python3 tb/chip/run_tests.py --model $(CHIP_DIR)/Vcx1_tb -j $(PJ)
+
+regress: lint regs-check sw-gen-check vip-test test-xbar test-bridge test-ral test-nanoxl test-spikemesh test-cpu-axi test-mem test-periph test-gpu test-chip
 
 clean:
 	rm -rf build reports formal/xbar/xbar_bmc formal/xbar/xbar_prove formal/xbar/xbar_pdr

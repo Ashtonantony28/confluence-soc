@@ -1,0 +1,31 @@
+// cx_i2s_regs: CX-1 I2S audio out at 0x1008_0000 (Ferrite SPEC v0.4 sec. 6.4, ADR 0010).
+// Master I2S (Philips format, MSB one BCLK after the LRCLK edge, LRCLK low = left), 16-bit
+// stereo in 32-bit slots (64 fs). BCLK = 25 MHz / (2 (DIV + 1)); DIV = 3 gives 3.125 MHz,
+// fs = 48.83 kHz. A 256-entry FIFO of {right, left} samples; PLIC source 14 while the FIFO is
+// below half full and CTRL.irq_en is set.
+addrmap cx_i2s_regs {
+    name = "CX-1 I2S audio out";
+    default regwidth = 32;
+
+    reg { name = "Control";
+        field { desc = "Run BCLK/LRCLK and play the FIFO"; sw = rw; hw = r; } enable[1] = 0;
+        field { desc = "Interrupt while the FIFO is below half full"; sw = rw; hw = r; } irq_en[1] = 0;
+        field { desc = "Write 1: empty the FIFO"; sw = rw; hw = r; singlepulse; } flush[1] = 0;
+    } CTRL @ 0x000;
+    reg { name = "Clock divider";
+        desc = "BCLK = clk / (2 (div + 1)), 64 BCLKs per stereo frame.";
+        field { sw = rw; hw = r; } div[8] = 3;
+    } CLK_DIV @ 0x004;
+    reg { name = "Sample FIFO";
+        desc = "Write {right[15:0], left[15:0]}; a write to a full FIFO is dropped. Reads 0.";
+        field { sw = w; hw = r; swmod; } sample[32] = 0;
+    } FIFO @ 0x008;
+    reg { name = "Status";
+        field { desc = "FIFO full"; sw = r; hw = w; } full[1];
+        field { desc = "FIFO below half full (interrupt condition)"; sw = r; hw = w; } below_half[1];
+        field { desc = "FIFO empty"; sw = r; hw = w; } empty[1];
+        field { desc = "A frame started with an empty FIFO (zeros played), W1C";
+                sw = rw; onwrite = woclr; hw = r; hwset; } underrun[1] = 0;
+        field { desc = "FIFO level, 0..256"; sw = r; hw = w; } fill[24:16];
+    } STATUS @ 0x00C;
+};

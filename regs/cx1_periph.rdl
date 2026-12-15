@@ -4,8 +4,10 @@
 `include "cx_sys_ctrl_regs.rdl"
 `include "cx_hart1_ctl_regs.rdl"
 `include "cx_display_regs.rdl"
+`include "cx_i2s_regs.rdl"
 addrmap cx1_periph {
     cx_sys_ctrl_regs  sys_ctrl  @ 0x10040000;
     cx_display_regs   display   @ 0x10050000;
     cx_hart1_ctl_regs hart1_ctl @ 0x10070000;
+    cx_i2s_regs       i2s       @ 0x10080000;
 };
