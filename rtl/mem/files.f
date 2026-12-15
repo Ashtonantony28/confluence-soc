@@ -1,0 +1,16 @@
+rtl/pkg/cx_mem_pkg.sv
+rtl/lib/cf_fifo.sv
+rtl/lib/cf_rr_arb.sv
+regs/gen/rtl/cx_l2_ctl_pkg.sv
+regs/gen/rtl/cx_l2_ctl.sv
+rtl/mem/cx_sram_1rw.sv
+rtl/mem/cx_rom_1r.sv
+rtl/mem/cx_l1i.sv
+rtl/mem/cx_l1d.sv
+rtl/mem/cx_l1_port.sv
+rtl/mem/cx_l2.sv
+rtl/mem/cx_mem_subsys.sv
+rtl/mem/cx_sdram_ctrl.sv
+rtl/mem/cx_axi_mem.sv
+rtl/mem/cx_sram_axi.sv
+rtl/mem/cx_bootrom_axi.sv
