@@ -5,6 +5,8 @@ regs/gen/rtl/cx_hart1_ctl_regs_pkg.sv
 regs/gen/rtl/cx_hart1_ctl_regs.sv
 regs/gen/rtl/cx_display_regs_pkg.sv
 regs/gen/rtl/cx_display_regs.sv
+regs/gen/rtl/cx_i2s_regs_pkg.sv
+regs/gen/rtl/cx_i2s_regs.sv
 rtl/lib/cf_fifo.sv
 rtl/bridge/axi2axil.sv
 rtl/bridge/axil2apb.sv
@@ -23,4 +25,5 @@ rtl/periph/cx_sys_ctrl.sv
 rtl/periph/cx_hart1_ctl.sv
 rtl/periph/cx_vga_timing.sv
 rtl/periph/cx_display.sv
+rtl/periph/cx_i2s.sv
 rtl/periph/cx_periph_subsystem.sv

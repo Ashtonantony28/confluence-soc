@@ -28,14 +28,15 @@ Addresses in that window that no block owns (e.g. 0x1006_0000) answer SLVERR.
 | AXI4 slave | `s_aw*/s_w*/s_b*/s_ar*/s_r*`, params `DW` (64), `IDW` (6); single beats and bursts |
 | Display master | `m_disp_ar*`, `m_disp_r*` (read only; tie the crossbar's write channels idle), params `DISP_DW` (64), `DISP_IDW` (4) |
 | To harts | `msip[1:0]`, `mtip[1:0]`, `mtime[63:0]` (for the `time` CSR), `hart0_meip`, `hart0_seip`, `hart1_meip`, `hart1_mbox_irq`, `hart1_run`, `hart1_start_pc[63:0]` |
-| On-chip IRQ in | `irq_gpu` (source 9), `irq_npu` (10): level, synchronous |
+| On-chip IRQ in | `irq_gpu` (source 9), `irq_npu` (10): level, synchronous; `dma_err[1:0]` (GPU, NPU bus-error pulses -> sys_ctrl DMA_ERR -> source 15) |
+| Config | `hw_cfg[15:0]`: value of sys_ctrl HW_CFG (tied by the chip top) |
 | Observation | `irq_src[31:0]` (PLIC source vector, bit s = source s) |
 | Finisher | `test_pass`, `test_fail`, `test_code[15:0]`, `test_reset` (one-cycle pulses) |
 | Pins | see sec. 4 |
 
 PLIC sources: 1 UART0, 2 UART1, 3 SPI0, 4 SPI1, 5 SPI2, 6 I2C0, 7 GPIO pin 0, 8 display vsync,
-9 GPU, 10 NPU, 11 hart 1 mailbox, 12 USB INT#, 13 Ethernet INT#, **14-28 GPIO pins 1-15**
-(ADR 0008), 29-31 free. PLIC contexts: 0 hart 0 M, 1 hart 0 S, 2 hart 1 M.
+9 GPU, 10 NPU, 11 hart 1 mailbox, 12 USB INT#, 13 Ethernet INT#, 14 I2S FIFO low, 15 DMA master
+bus error (sys_ctrl DMA_ERR), **16-30 GPIO pins 1-15** (Ferrite SPEC v0.4; ADR 0008, 0010), 31 free. PLIC contexts: 0 hart 0 M, 1 hart 0 S, 2 hart 1 M.
 
 ## 2. Blocks
 
@@ -125,7 +126,7 @@ Source: FU540-C000 Manual ch. 17; Linux `drivers/gpio/gpio-sifive.c`. 16 pins.
 0x00 input_val, 0x04 input_en, 0x08 output_en, 0x0C output_val, 0x10 pue, 0x14 ds, 0x18/0x1C
 rise_ie/ip, 0x20/0x24 fall_ie/ip, 0x28/0x2C high_ie/ip, 0x30/0x34 low_ie/ip, 0x38 iof_en (0),
 0x3C iof_sel (0), 0x40 out_xor. `*_ip` are write-1-to-clear and latch regardless of `*_ie`.
-Inputs pass a two-flop synchroniser. DT: 16 `interrupts` (7, 14..28): gpio-sifive sets ngpio
+Inputs pass a two-flop synchroniser. DT: 16 `interrupts` (7, 16..30): gpio-sifive sets ngpio
 from that count.
 
 ### sys_ctrl (`cx_sys_ctrl`, 0x1004_0000) - `sifive,test0` + `syscon` (from `regs/cx_sys_ctrl_regs.rdl`)
@@ -136,6 +137,8 @@ from that count.
 | 0x08 | VERSION = 0x0001_0000 |
 | 0x0C | BOOT_MODE: BOOT[1:0] pins (synchronised) |
 | 0x10-0x1C | SCRATCH[0..3] |
+| 0x20 | DMA_ERR: gpu 0, npu 1, disp 2 (sticky, W1C); any bit raises PLIC source 15 |
+| 0x24 | HW_CFG: gpu 0, npu 1, fpu 2, mmu 3, rvv 4, harts[11:8] (RO, tied by the chip top) |
 
 Linux: `syscon-poweroff` (value 0x5555) and `syscon-reboot` (0x7777) on the `test` node.
 
@@ -158,6 +161,19 @@ next vertical blank. An empty FIFO during active video shows black and counts in
 Firmware sets FB_BASE = 0x8780_0000, STRIDE = 1280, CTRL = 1 before Linux; the kernel then uses
 the `simple-framebuffer` node (`format = "r5g6b5"`). Test output (captured at the pins, equal
 to the source bit for bit): `media/cx1-display-640x480.png`, `media/cx1-display-320x240-doubled.png`.
+
+### I2S audio out (`cx_i2s`, 0x1008_0000) (from `regs/cx_i2s_regs.rdl`, Ferrite SPEC 6.4)
+| Offset | Register |
+|---|---|
+| 0x00 | CTRL: enable 0, irq_en 1, flush 2 (single pulse) |
+| 0x04 | CLK_DIV: div[7:0] (reset 3): BCLK = 25 MHz / (2(div+1)); 3 -> 3.125 MHz, fs = 48.83 kHz |
+| 0x08 | FIFO (write): {right[15:0], left[15:0]}; 256 entries; dropped when full |
+| 0x0C | STATUS: full 0, below_half 1, empty 2, underrun 3 (W1C), fill[24:16] |
+
+Philips I2S master, 64 fs (two 32-bit slots), LRCLK low = left, MSB one BCLK after the LRCLK edge,
+data changes on the BCLK falling edge. An empty FIFO at a frame start plays zeros and sets
+underrun. irq (PLIC 14) = irq_en && FIFO below half. Pins `i2s_bclk`, `i2s_lrclk`, `i2s_sd`. No
+upstream Linux driver (`cx1,i2s`); the CX-1 OS drives it.
 
 ### Hart 1 control (`cx_hart1_ctl`, 0x1007_0000) (from `regs/cx_hart1_ctl_regs.rdl`)
 | Offset | Register |
@@ -190,6 +206,7 @@ compatibles without Linux bindings (for the CX-1 OS); Linux uses `simple-framebu
 | VID_R[4:0], VID_G[5:0], VID_B[4:0], VID_HS, VID_VS, VID_DE | O | display (`vid_pclk_en` = 1: PCLK pad = CLK25) |
 | USB_INT#, ETH_INT# | I, active low | PLIC 12, 13 |
 | BOOT[1:0] | I | sys_ctrl BOOT_MODE |
+| I2S_BCLK, I2S_LRCLK, I2S_SD | O | I2S audio out (PCM5102A) |
 
 ## 5. Tests (`make test-periph`)
 
@@ -198,12 +215,13 @@ compatibles without Linux bindings (for the CX-1 OS); Linux uses `simple-framebu
 | clint | layout, msip, mtip timing against mtime, writable mtime, untorn 64-bit read |
 | plic | layout, priorities/ties/threshold, gateway and completion rules, 400 random steps vs a Python model |
 | uart | reset values, DLAB, loopback, 12 LCR formats TX and RX at the pins, 115200 divisor, trigger levels, char timeout, THRE, PE/FE/BI/overrun |
-| sysctl | finisher pulses and code, ID, boot pins, scratch, hart 1 run/PC, mailbox doorbells |
+| sysctl | finisher pulses and code, ID, boot pins, scratch, DMA_ERR/HW_CFG, hart 1 run/PC, mailbox doorbells |
 | display | 640x480 and 320x240 frames captured at the pins equal the source, VESA timing, vsync irq, frame counter, underflow |
 | spi | spi-sifive probe and transfer flow, JEDEC ID + READ from a flash model in modes 0-3 at 3 divisors, SCK rate, AUTO/HOLD/OFF CS, CS1, LSB-first and 5/7-bit frames, TX-only |
 | i2c | EEPROM write + sequential read with repeated START, SCL rate, NACK + irq, clock stretching, arbitration loss |
 | gpio | outputs, out_xor, byte strobes, input enable, edge/level pending and per-pin irq |
-| subsys | memory map and SLVERR holes through AXI4, 64-bit CLINT, every PLIC source 1-28 end to end, display vsync source, finisher |
+| i2s | register map, FIFO flags/level, I2S frames decoded at the pins at 3 dividers, underrun zeros, FIFO-low irq, flush |
+| subsys | memory map and SLVERR holes through AXI4, 64-bit CLINT, every PLIC source 1-30 end to end, display vsync source, finisher |
 
 `make mutate-periph` builds three mutants (PLIC completion check removed, UART timeout removed,
 SPI rx watermark off by one); each must make its bench fail.

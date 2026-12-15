@@ -183,9 +183,9 @@
 			reg = <0x0 0x10030000 0x0 0x1000>;
 			interrupt-parent = <&plic>;
 			/* gpio-sifive takes one interrupt per pin; ngpio = number of entries.
-			 * Pin 0 -> source 7, pins 1..15 -> sources 14..28 (ADR 0007). */
-			interrupts = <7>, <14>, <15>, <16>, <17>, <18>, <19>, <20>,
-				     <21>, <22>, <23>, <24>, <25>, <26>, <27>, <28>;
+			 * Pin 0 -> source 7, pins 1..15 -> sources 16..30 (SPEC v0.4, ADR 0010). */
+			interrupts = <7>, <16>, <17>, <18>, <19>, <20>, <21>, <22>,
+				     <23>, <24>, <25>, <26>, <27>, <28>, <29>, <30>;
 			gpio-controller;
 			#gpio-cells = <2>;
 			interrupt-controller;
@@ -195,6 +195,9 @@
 		test: test@10040000 {
 			compatible = "sifive,test1", "sifive,test0", "syscon";
 			reg = <0x0 0x10040000 0x0 0x1000>;
+			/* DMA_ERR (0x20) raises source 15 (GPU/NPU/display bus error). */
+			interrupt-parent = <&plic>;
+			interrupts = <15>;
 		};
 
 		/* No Linux driver (simple-framebuffer above is enough); for the CX-1 OS. */
@@ -211,6 +214,16 @@
 			reg = <0x0 0x10070000 0x0 0x1000>;
 			interrupt-parent = <&plic>;
 			interrupts = <11>;
+		};
+
+		/* I2S audio out (SPEC 6.4): no upstream driver; the CX-1 OS drives it. */
+		i2s@10080000 {
+			compatible = "cx1,i2s";
+			reg = <0x0 0x10080000 0x0 0x1000>;
+			interrupt-parent = <&plic>;
+			interrupts = <14>;
+			clocks = <&sysclk>;
+			#sound-dai-cells = <0>;
 		};
 	};
 };

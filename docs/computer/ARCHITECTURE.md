@@ -61,6 +61,7 @@ board and that the OS thread boots. Everything here is **modelled, not measured*
 | Base | Size | Block | Notes |
 |---|---|---|---|
 | 0x0000_1000 | 16 KiB | boot ROM | reset vector of both harts (hart 1 parks until released) |
+| 0x0000_8000 | 4 KiB | DTB ROM | flattened device tree (`a1` at kernel entry) |
 | 0x0200_0000 | 64 KiB | CLINT | msip[h] +0x0, mtimecmp[h] +0x4000, mtime +0xBFF8 |
 | 0x0800_0000 | 64 KiB | on-chip SRAM | boot stage stack, GPU/NPU staging |
 | 0x0C00_0000 | 64 MiB | PLIC | 31 sources, 2 contexts (hart 0 M, hart 0 S) + hart 1 M |
@@ -75,6 +76,7 @@ board and that the OS thread boots. Everything here is **modelled, not measured*
 | 0x1005_0000 | 4 KiB | display engine | framebuffer base, mode, vsync irq |
 | 0x1006_0000 | 4 KiB | L2 control | clean/invalidate by range, stats |
 | 0x1007_0000 | 4 KiB | hart 1 control | release, reset PC, mailbox |
+| 0x1008_0000 | 4 KiB | I2S audio out | 16-bit stereo, 256-entry FIFO, PLIC 14 |
 | 0x1100_0000 | 64 KiB | GPU CSRs | launch, status, program base |
 | 0x1200_0000 | 4 KiB | NPU (NanoXL) CSRs | NanoXL's own `csr_axil` map |
 | 0x8000_0000 | 128 MiB | SDRAM | cacheable main memory |
@@ -83,8 +85,9 @@ Everything below 0x8000_0000 is uncached device memory except the boot ROM and o
 (cacheable). Unmapped addresses return DECERR (access fault).
 
 PLIC sources: 1 UART0, 2 UART1, 3 SPI0, 4 SPI1, 5 SPI2, 6 I2C0, 7 GPIO, 8 display vsync, 9 GPU
-done, 10 NPU done, 11 hart 1 mailbox, 12 USB (MAX3421E INT pin), 13 Ethernet (W5500 INT pin).
-GPIO pins 1-15 use sources 14-28 (gpio-sifive needs one interrupt per pin; ADR 0008). Block
+done, 10 NPU done, 11 hart 1 mailbox, 12 USB (MAX3421E INT pin), 13 Ethernet (W5500 INT pin),
+14 I2S FIFO low, 15 DMA master bus error. GPIO pins 1-15 use sources 16-30 (gpio-sifive needs
+one interrupt per pin; ADR 0008, renumbered by Ferrite SPEC v0.4 / ADR 0010). Block
 register maps, device tree and pins: [PERIPHERALS.md](PERIPHERALS.md).
 
 Boot convention: both harts reset to the boot ROM. Hart 0 jumps to 0x8000_0000 in M-mode with

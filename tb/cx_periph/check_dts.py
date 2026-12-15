@@ -22,8 +22,9 @@ EXPECT = {  # dts node -> (package base constant, package PLIC source constant o
     "serial@10000000": ("UART0_BASE", "SRC_UART0"), "serial@10001000": ("UART1_BASE", "SRC_UART1"),
     "spi@10010000": ("SPI0_BASE", "SRC_SPI0"), "spi@10011000": ("SPI1_BASE", "SRC_SPI1"),
     "spi@10012000": ("SPI2_BASE", "SRC_SPI2"), "i2c@10020000": ("I2C0_BASE", "SRC_I2C0"),
-    "gpio@10030000": ("GPIO_BASE", "SRC_GPIO0"), "test@10040000": ("SYSCTL_BASE", None),
+    "gpio@10030000": ("GPIO_BASE", "SRC_GPIO0"), "test@10040000": ("SYSCTL_BASE", "SRC_DMAERR"),
     "display@10050000": ("DISP_BASE", "SRC_DISP"), "mailbox@10070000": ("HART1_BASE", "SRC_MBOX"),
+    "i2s@10080000": ("I2S_BASE", "SRC_I2S"),
 }
 errors = []
 for node, (base_c, src_c) in EXPECT.items():

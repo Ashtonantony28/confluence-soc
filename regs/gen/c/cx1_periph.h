@@ -39,6 +39,40 @@ extern "C" {
 #define CX_SYS_CTRL_REGS__SCRATCH__VALUE_bw 32
 #define CX_SYS_CTRL_REGS__SCRATCH__VALUE_reset 0x0
 
+// reg - cx_sys_ctrl_regs::DMA_ERR
+#define CX_SYS_CTRL_REGS__DMA_ERR__GPU_bm 0x1
+#define CX_SYS_CTRL_REGS__DMA_ERR__GPU_bp 0
+#define CX_SYS_CTRL_REGS__DMA_ERR__GPU_bw 1
+#define CX_SYS_CTRL_REGS__DMA_ERR__GPU_reset 0x0
+#define CX_SYS_CTRL_REGS__DMA_ERR__NPU_bm 0x2
+#define CX_SYS_CTRL_REGS__DMA_ERR__NPU_bp 1
+#define CX_SYS_CTRL_REGS__DMA_ERR__NPU_bw 1
+#define CX_SYS_CTRL_REGS__DMA_ERR__NPU_reset 0x0
+#define CX_SYS_CTRL_REGS__DMA_ERR__DISP_bm 0x4
+#define CX_SYS_CTRL_REGS__DMA_ERR__DISP_bp 2
+#define CX_SYS_CTRL_REGS__DMA_ERR__DISP_bw 1
+#define CX_SYS_CTRL_REGS__DMA_ERR__DISP_reset 0x0
+
+// reg - cx_sys_ctrl_regs::HW_CFG
+#define CX_SYS_CTRL_REGS__HW_CFG__GPU_bm 0x1
+#define CX_SYS_CTRL_REGS__HW_CFG__GPU_bp 0
+#define CX_SYS_CTRL_REGS__HW_CFG__GPU_bw 1
+#define CX_SYS_CTRL_REGS__HW_CFG__NPU_bm 0x2
+#define CX_SYS_CTRL_REGS__HW_CFG__NPU_bp 1
+#define CX_SYS_CTRL_REGS__HW_CFG__NPU_bw 1
+#define CX_SYS_CTRL_REGS__HW_CFG__FPU_bm 0x4
+#define CX_SYS_CTRL_REGS__HW_CFG__FPU_bp 2
+#define CX_SYS_CTRL_REGS__HW_CFG__FPU_bw 1
+#define CX_SYS_CTRL_REGS__HW_CFG__MMU_bm 0x8
+#define CX_SYS_CTRL_REGS__HW_CFG__MMU_bp 3
+#define CX_SYS_CTRL_REGS__HW_CFG__MMU_bw 1
+#define CX_SYS_CTRL_REGS__HW_CFG__RVV_bm 0x10
+#define CX_SYS_CTRL_REGS__HW_CFG__RVV_bp 4
+#define CX_SYS_CTRL_REGS__HW_CFG__RVV_bw 1
+#define CX_SYS_CTRL_REGS__HW_CFG__HARTS_bm 0xf00
+#define CX_SYS_CTRL_REGS__HW_CFG__HARTS_bp 8
+#define CX_SYS_CTRL_REGS__HW_CFG__HARTS_bw 4
+
 // addrmap - cx_sys_ctrl_regs
 typedef struct __attribute__ ((__packed__)) {
     uint32_t TEST;
@@ -46,6 +80,8 @@ typedef struct __attribute__ ((__packed__)) {
     uint32_t VERSION;
     uint32_t BOOT_MODE;
     uint32_t SCRATCH[4];
+    uint32_t DMA_ERR;
+    uint32_t HW_CFG;
 } cx_sys_ctrl_regs_t;
 
 // reg - cx_display_regs::CTRL
@@ -179,18 +215,72 @@ typedef struct __attribute__ ((__packed__)) {
     uint32_t IE;
 } cx_hart1_ctl_regs_t;
 
+// reg - cx_i2s_regs::CTRL
+#define CX_I2S_REGS__CTRL__ENABLE_bm 0x1
+#define CX_I2S_REGS__CTRL__ENABLE_bp 0
+#define CX_I2S_REGS__CTRL__ENABLE_bw 1
+#define CX_I2S_REGS__CTRL__ENABLE_reset 0x0
+#define CX_I2S_REGS__CTRL__IRQ_EN_bm 0x2
+#define CX_I2S_REGS__CTRL__IRQ_EN_bp 1
+#define CX_I2S_REGS__CTRL__IRQ_EN_bw 1
+#define CX_I2S_REGS__CTRL__IRQ_EN_reset 0x0
+#define CX_I2S_REGS__CTRL__FLUSH_bm 0x4
+#define CX_I2S_REGS__CTRL__FLUSH_bp 2
+#define CX_I2S_REGS__CTRL__FLUSH_bw 1
+#define CX_I2S_REGS__CTRL__FLUSH_reset 0x0
+
+// reg - cx_i2s_regs::CLK_DIV
+#define CX_I2S_REGS__CLK_DIV__DIV_bm 0xff
+#define CX_I2S_REGS__CLK_DIV__DIV_bp 0
+#define CX_I2S_REGS__CLK_DIV__DIV_bw 8
+#define CX_I2S_REGS__CLK_DIV__DIV_reset 0x3
+
+// reg - cx_i2s_regs::FIFO
+#define CX_I2S_REGS__FIFO__SAMPLE_bm 0xffffffff
+#define CX_I2S_REGS__FIFO__SAMPLE_bp 0
+#define CX_I2S_REGS__FIFO__SAMPLE_bw 32
+#define CX_I2S_REGS__FIFO__SAMPLE_reset 0x0
+
+// reg - cx_i2s_regs::STATUS
+#define CX_I2S_REGS__STATUS__FULL_bm 0x1
+#define CX_I2S_REGS__STATUS__FULL_bp 0
+#define CX_I2S_REGS__STATUS__FULL_bw 1
+#define CX_I2S_REGS__STATUS__BELOW_HALF_bm 0x2
+#define CX_I2S_REGS__STATUS__BELOW_HALF_bp 1
+#define CX_I2S_REGS__STATUS__BELOW_HALF_bw 1
+#define CX_I2S_REGS__STATUS__EMPTY_bm 0x4
+#define CX_I2S_REGS__STATUS__EMPTY_bp 2
+#define CX_I2S_REGS__STATUS__EMPTY_bw 1
+#define CX_I2S_REGS__STATUS__UNDERRUN_bm 0x8
+#define CX_I2S_REGS__STATUS__UNDERRUN_bp 3
+#define CX_I2S_REGS__STATUS__UNDERRUN_bw 1
+#define CX_I2S_REGS__STATUS__UNDERRUN_reset 0x0
+#define CX_I2S_REGS__STATUS__FILL_bm 0x1ff0000
+#define CX_I2S_REGS__STATUS__FILL_bp 16
+#define CX_I2S_REGS__STATUS__FILL_bw 9
+
+// addrmap - cx_i2s_regs
+typedef struct __attribute__ ((__packed__)) {
+    uint32_t CTRL;
+    uint32_t CLK_DIV;
+    uint32_t FIFO;
+    uint32_t STATUS;
+} cx_i2s_regs_t;
+
 // addrmap - cx1_periph
 typedef struct __attribute__ ((__packed__)) {
     uint8_t RESERVED_0_1003ffff[0x10040000];
     cx_sys_ctrl_regs_t sys_ctrl;
-    uint8_t RESERVED_10040020_1004ffff[0xffe0];
+    uint8_t RESERVED_10040028_1004ffff[0xffd8];
     cx_display_regs_t display;
     uint8_t RESERVED_1005001c_1006ffff[0x1ffe4];
     cx_hart1_ctl_regs_t hart1_ctl;
+    uint8_t RESERVED_10070044_1007ffff[0xffbc];
+    cx_i2s_regs_t i2s;
 } cx1_periph_t;
 
 
-static_assert(sizeof(cx1_periph_t) == 0x10070044, "Packing error");
+static_assert(sizeof(cx1_periph_t) == 0x10080010, "Packing error");
 
 #ifdef __cplusplus
 }

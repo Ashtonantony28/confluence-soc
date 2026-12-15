@@ -8,7 +8,7 @@ RTL_LIB := rtl/lib/cf_fifo.sv rtl/lib/cf_rr_arb.sv
         cpu-traces test-cpu-axi lint-mem test-mem test-mem-stack test-mem-sdram mem-latency mutate-mem \
         test-xbar-50 test-periph mutate-periph regress clean
 # CX-1 peripherals (ADR 0008): every module is linted as its own top, then the subsystem.
-CX_LINT_TOPS := cx_fifo cx_apb_decoder cx_clint cx_plic cx_uart_tx cx_uart_rx cx_uart16550 \
+CX_LINT_TOPS := cx_fifo cx_apb_decoder cx_clint cx_plic cx_uart_tx cx_uart_rx cx_uart16550 cx_i2s \
                 cx_spi cx_i2c_bit cx_i2c cx_gpio cx_sys_ctrl cx_hart1_ctl cx_vga_timing cx_display \
                 cx_periph_subsystem
 GEN_BLOCKS := cf_sys_ctrl cf_irq_ctrl cf_timer cf_dma_csr cf_spikemesh_ctl cf_mailbox

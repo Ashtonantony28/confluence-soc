@@ -92,6 +92,8 @@ module cx_sys_ctrl_regs (
         logic VERSION;
         logic BOOT_MODE;
         logic SCRATCH[4];
+        logic DMA_ERR;
+        logic HW_CFG;
     } decoded_reg_strb_t;
     decoded_reg_strb_t decoded_reg_strb;
     logic decoded_err;
@@ -118,6 +120,10 @@ module cx_sys_ctrl_regs (
             decoded_reg_strb.SCRATCH[i0] = cpuif_req_masked & (cpuif_addr == 12'h10 + (12)'(i0) * 12'h4);
             is_valid_addr |= cpuif_req_masked & (cpuif_addr == 12'h10 + (12)'(i0) * 12'h4);
         end
+        decoded_reg_strb.DMA_ERR = cpuif_req_masked & (cpuif_addr == 12'h20);
+        is_valid_addr |= cpuif_req_masked & (cpuif_addr == 12'h20);
+        decoded_reg_strb.HW_CFG = cpuif_req_masked & (cpuif_addr == 12'h24) & !cpuif_req_is_wr;
+        is_valid_addr |= cpuif_req_masked & (cpuif_addr == 12'h24);
         decoded_err = ~is_valid_addr & decoded_req;
     end
 
@@ -144,6 +150,20 @@ module cx_sys_ctrl_regs (
                 logic load_next;
             } value;
         } SCRATCH[4];
+        struct {
+            struct {
+                logic next;
+                logic load_next;
+            } gpu;
+            struct {
+                logic next;
+                logic load_next;
+            } npu;
+            struct {
+                logic next;
+                logic load_next;
+            } disp;
+        } DMA_ERR;
     } field_combo_t;
     field_combo_t field_combo;
 
@@ -158,6 +178,17 @@ module cx_sys_ctrl_regs (
                 logic [31:0] value;
             } value;
         } SCRATCH[4];
+        struct {
+            struct {
+                logic value;
+            } gpu;
+            struct {
+                logic value;
+            } npu;
+            struct {
+                logic value;
+            } disp;
+        } DMA_ERR;
     } field_storage_t;
     field_storage_t field_storage;
 
@@ -209,6 +240,84 @@ module cx_sys_ctrl_regs (
             end
         end
     end
+    // Field: cx_sys_ctrl_regs.DMA_ERR.gpu
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.DMA_ERR.gpu.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.DMA_ERR && decoded_req_is_wr) begin // SW write 1 clear
+            next_c = field_storage.DMA_ERR.gpu.value & ~(decoded_wr_data[0:0] & decoded_wr_biten[0:0]);
+            load_next_c = '1;
+        end else if(hwif_in.DMA_ERR.gpu.hwset) begin // HW Set
+            next_c = '1;
+            load_next_c = '1;
+        end
+        field_combo.DMA_ERR.gpu.next = next_c;
+        field_combo.DMA_ERR.gpu.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(~rst_n) begin
+            field_storage.DMA_ERR.gpu.value <= 1'h0;
+        end else begin
+            if(field_combo.DMA_ERR.gpu.load_next) begin
+                field_storage.DMA_ERR.gpu.value <= field_combo.DMA_ERR.gpu.next;
+            end
+        end
+    end
+    assign hwif_out.DMA_ERR.gpu.value = field_storage.DMA_ERR.gpu.value;
+    // Field: cx_sys_ctrl_regs.DMA_ERR.npu
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.DMA_ERR.npu.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.DMA_ERR && decoded_req_is_wr) begin // SW write 1 clear
+            next_c = field_storage.DMA_ERR.npu.value & ~(decoded_wr_data[1:1] & decoded_wr_biten[1:1]);
+            load_next_c = '1;
+        end else if(hwif_in.DMA_ERR.npu.hwset) begin // HW Set
+            next_c = '1;
+            load_next_c = '1;
+        end
+        field_combo.DMA_ERR.npu.next = next_c;
+        field_combo.DMA_ERR.npu.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(~rst_n) begin
+            field_storage.DMA_ERR.npu.value <= 1'h0;
+        end else begin
+            if(field_combo.DMA_ERR.npu.load_next) begin
+                field_storage.DMA_ERR.npu.value <= field_combo.DMA_ERR.npu.next;
+            end
+        end
+    end
+    assign hwif_out.DMA_ERR.npu.value = field_storage.DMA_ERR.npu.value;
+    // Field: cx_sys_ctrl_regs.DMA_ERR.disp
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.DMA_ERR.disp.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.DMA_ERR && decoded_req_is_wr) begin // SW write 1 clear
+            next_c = field_storage.DMA_ERR.disp.value & ~(decoded_wr_data[2:2] & decoded_wr_biten[2:2]);
+            load_next_c = '1;
+        end else if(hwif_in.DMA_ERR.disp.hwset) begin // HW Set
+            next_c = '1;
+            load_next_c = '1;
+        end
+        field_combo.DMA_ERR.disp.next = next_c;
+        field_combo.DMA_ERR.disp.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(~rst_n) begin
+            field_storage.DMA_ERR.disp.value <= 1'h0;
+        end else begin
+            if(field_combo.DMA_ERR.disp.load_next) begin
+                field_storage.DMA_ERR.disp.value <= field_combo.DMA_ERR.disp.next;
+            end
+        end
+    end
+    assign hwif_out.DMA_ERR.disp.value = field_storage.DMA_ERR.disp.value;
 
     //--------------------------------------------------------------------------
     // Write response
@@ -243,6 +352,19 @@ module cx_sys_ctrl_regs (
             if(rd_mux_addr == 12'h10 + (12)'(i0) * 12'h4) begin
                 readback_data_var[31:0] = field_storage.SCRATCH[i0].value.value;
             end
+        end
+        if(rd_mux_addr == 12'h20) begin
+            readback_data_var[0] = field_storage.DMA_ERR.gpu.value;
+            readback_data_var[1] = field_storage.DMA_ERR.npu.value;
+            readback_data_var[2] = field_storage.DMA_ERR.disp.value;
+        end
+        if(rd_mux_addr == 12'h24) begin
+            readback_data_var[0] = hwif_in.HW_CFG.gpu.next;
+            readback_data_var[1] = hwif_in.HW_CFG.npu.next;
+            readback_data_var[2] = hwif_in.HW_CFG.fpu.next;
+            readback_data_var[3] = hwif_in.HW_CFG.mmu.next;
+            readback_data_var[4] = hwif_in.HW_CFG.rvv.next;
+            readback_data_var[11:8] = hwif_in.HW_CFG.harts.next;
         end
         readback_data = readback_data_var;
         readback_done = decoded_req & ~decoded_req_is_wr;
