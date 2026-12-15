@@ -177,7 +177,7 @@ module cx_display_regs (
                 logic [31:0] next;
                 logic load_next;
                 logic incrthreshold;
-                logic incrsaturate;
+                logic overflow;
             } count;
         } UNDERFLOW;
         struct {
@@ -412,15 +412,13 @@ module cx_display_regs (
             load_next_c = '1;
         end
         if(hwif_in.UNDERFLOW.count.incr) begin // increment
-            if(((33)'(next_c) + 32'h1) > 32'hffffffff) begin // up-counter saturated
-                next_c = 32'hffffffff;
-            end else begin
-                next_c = next_c + 32'h1;
-            end
+            field_combo.UNDERFLOW.count.overflow = (((33)'(next_c) + 32'h1) > 33'hffffffff);
+            next_c = next_c + 32'h1;
             load_next_c = '1;
+        end else begin
+            field_combo.UNDERFLOW.count.overflow = '0;
         end
         field_combo.UNDERFLOW.count.incrthreshold = (field_storage.UNDERFLOW.count.value >= 32'hffffffff);
-        field_combo.UNDERFLOW.count.incrsaturate = (field_storage.UNDERFLOW.count.value >= 32'hffffffff);
         field_combo.UNDERFLOW.count.next = next_c;
         field_combo.UNDERFLOW.count.load_next = load_next_c;
     end

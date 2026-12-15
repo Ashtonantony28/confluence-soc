@@ -27,7 +27,7 @@ addrmap cx_display_regs {
     } STATUS @ 0x00C;
     reg { name = "Underflow pixel count";
         desc = "Active pixels shown black because the line FIFO was empty. Write to set.";
-        field { sw = rw; hw = r; counter; incrsaturate; } count[32] = 0;
+        field { sw = rw; hw = r; counter; } count[32] = 0;
     } UNDERFLOW @ 0x010;
     reg { name = "Active resolution";
         field { sw = r; hw = w; } width[16];
