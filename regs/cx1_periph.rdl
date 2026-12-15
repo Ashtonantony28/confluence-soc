@@ -1,0 +1,11 @@
+// cx1_periph: CX-1 generated CSR blocks in the CX-1 memory map (C header for firmware).
+// The register-compatible peripherals (CLINT, PLIC, 16550, SiFive SPI/GPIO, OpenCores I2C)
+// copy external maps and are hand-written RTL; see docs/computer/PERIPHERALS.md and ADR 0007.
+`include "cx_sys_ctrl_regs.rdl"
+`include "cx_hart1_ctl_regs.rdl"
+`include "cx_display_regs.rdl"
+addrmap cx1_periph {
+    cx_sys_ctrl_regs  sys_ctrl  @ 0x10040000;
+    cx_display_regs   display   @ 0x10050000;
+    cx_hart1_ctl_regs hart1_ctl @ 0x10070000;
+};

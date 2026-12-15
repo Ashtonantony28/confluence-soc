@@ -54,9 +54,7 @@ package cx_periph_pkg;
   localparam int V_TOTAL = V_ACTIVE + V_FP + V_SYNC + V_BP;   // 525
   localparam int PIX_BITS = 16;              // RGB565
 
-  // ---- sys_ctrl identity (read-only registers)
-  localparam logic [31:0] CHIP_ID      = 32'h4358_0001;  // "CX", part 1
-  localparam logic [31:0] CHIP_VERSION = 32'h0001_0000;  // 1.0.0
+  // ---- sys_ctrl test finisher codes (chip ID/version live in regs/cx_sys_ctrl_regs.rdl)
   localparam logic [15:0] TEST_PASS = 16'h5555, TEST_FAIL = 16'h3333, TEST_RESET = 16'h7777;
 endpackage
 `default_nettype wire

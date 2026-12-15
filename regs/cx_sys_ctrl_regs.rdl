@@ -1,0 +1,28 @@
+// cx_sys_ctrl_regs: CX-1 system control at 0x1004_0000 (docs/computer/PERIPHERALS.md, ADR 0007).
+// TEST at +0x0 is the sifive_test / QEMU "sifive,test0" finisher (QEMU hw/misc/sifive_test.c):
+// write 0x5555 = pass / power off, 0x3333 | code << 16 = fail with code, 0x7777 = reset. Linux
+// drives it with "syscon-poweroff" / "syscon-reboot" on a "sifive,test0", "syscon" node.
+addrmap cx_sys_ctrl_regs {
+    name = "CX-1 system control";
+    default regwidth = 32;
+
+    reg { name = "Test finisher (sifive,test0)";
+        desc = "0x5555 pass, 0x3333 | code<<16 fail, 0x7777 reset. Write-only, reads 0.";
+        field { sw = w; hw = r; swmod; } value[32] = 0;
+    } TEST @ 0x000;
+    reg { name = "Chip ID";
+        field { sw = r; hw = na; } value[32] = 0x43580001;
+    } CHIP_ID @ 0x004;
+    reg { name = "Chip version";
+        desc = "major[31:16], minor[15:8], patch[7:0]";
+        field { sw = r; hw = na; } value[32] = 0x00010000;
+    } VERSION @ 0x008;
+    reg { name = "Boot mode";
+        desc = "BOOT[1:0] pins, sampled through a two-flop synchroniser.";
+        field { sw = r; hw = w; } pins[2];
+    } BOOT_MODE @ 0x00C;
+    reg { name = "Scratch";
+        desc = "Free for firmware; survives nothing but is never touched by hardware.";
+        field { sw = rw; hw = na; } value[32] = 0;
+    } SCRATCH[4] @ 0x010 += 4;
+};

@@ -1,0 +1,36 @@
+// cx_hart1_ctl_regs: CX-1 hart 1 control at 0x1007_0000 (docs/computer/PERIPHERALS.md, ADR 0007).
+// Hart 1 parks in the boot ROM until CTRL.run is set; it then jumps to START_PC. The mailbox
+// carries two 64-bit messages each way; a doorbell to hart 0 raises PLIC source 11, a doorbell
+// to hart 1 raises hart 1's mailbox interrupt line. A doorbell is rung by writing 1 to its RING
+// register and acknowledged by the receiver writing 1 to its ACK register.
+addrmap cx_hart1_ctl_regs {
+    name = "CX-1 hart 1 control and mailbox";
+    default regwidth = 32;
+
+    reg { name = "Control";
+        field { desc = "1 releases hart 1 from its boot-ROM park loop"; sw = rw; hw = r; } run[1] = 0;
+    } CTRL @ 0x000;
+    reg { name = "Start PC low";
+        field { sw = rw; hw = r; } value[32] = 0;
+    } START_PC_LO @ 0x008;
+    reg { name = "Start PC high";
+        field { sw = rw; hw = r; } value[32] = 0;
+    } START_PC_HI @ 0x00C;
+
+    reg msg_r { name = "Message word"; field { sw = rw; hw = na; } value[32] = 0; };
+    msg_r TO_H1[4] @ 0x010 += 4;      // message 0 = [0x10, 0x14] lo/hi, message 1 = [0x18, 0x1C]
+    msg_r TO_H0[4] @ 0x020 += 4;      // message 0 = [0x20, 0x24] lo/hi, message 1 = [0x28, 0x2C]
+
+    reg db_r { name = "Doorbell (write 1 to ring, reads pending)";
+        field { sw = rw; onwrite = woset; hw = r; hwclr; } pending[1] = 0; };
+    reg ack_r { name = "Doorbell acknowledge (write 1 to clear)";
+        field { sw = w; hw = r; singlepulse; } ack[1] = 0; };
+    db_r  DB_TO_H1     @ 0x030;
+    ack_r DB_TO_H1_ACK @ 0x034;
+    db_r  DB_TO_H0     @ 0x038;
+    ack_r DB_TO_H0_ACK @ 0x03C;
+    reg { name = "Doorbell interrupt enables";
+        field { sw = rw; hw = r; } to_h0[1] = 0;
+        field { sw = rw; hw = r; } to_h1[1] = 0;
+    } IE @ 0x040;
+};
