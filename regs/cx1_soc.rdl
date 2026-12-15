@@ -1,0 +1,18 @@
+// cx1_soc: every SystemRDL-described CX-1 register block at its address (ADR 0010). Source of
+// the software headers (scripts/gen_cx1_sw.py -> sw/include/cx1_regs.h, cx1_rdl.h). The
+// register-compatible peripherals (16550, CLINT, PLIC, SiFive SPI/GPIO, OpenCores I2C) copy
+// external maps and are listed in the generator; NanoXL's map is its own audit description.
+`include "cx_sys_ctrl_regs.rdl"
+`include "cx_display_regs.rdl"
+`include "cx_l2_ctl.rdl"
+`include "cx_hart1_ctl_regs.rdl"
+`include "cx_i2s_regs.rdl"
+`include "nanoxl_csr.rdl"
+addrmap cx1_soc {
+    cx_sys_ctrl_regs  sys_ctrl  @ 0x10040000;
+    cx_display_regs   display   @ 0x10050000;
+    cx_l2_ctl         l2_ctl    @ 0x10060000;
+    cx_hart1_ctl_regs hart1_ctl @ 0x10070000;
+    cx_i2s_regs       i2s       @ 0x10080000;
+    nanoxl_csr        npu       @ 0x12000000;
+};
