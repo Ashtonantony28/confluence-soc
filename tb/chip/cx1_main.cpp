@@ -24,6 +24,7 @@
 #endif
 
 #include <chrono>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -32,6 +33,10 @@
 #include <fstream>
 #include <string>
 #include <vector>
+
+// SIGINT/SIGTERM (e.g. `timeout`) end the run cleanly: summary, CSRs and the log are written.
+static volatile std::sig_atomic_t g_stop = 0;
+static void on_signal(int) { g_stop = 1; }
 
 namespace {
 
@@ -236,7 +241,10 @@ int main(int argc, char** argv) {
     }
   };
 
+  std::signal(SIGINT, on_signal);
+  std::signal(SIGTERM, on_signal);
   for (; cyc < max_cycles; cyc++) {
+    if (g_stop) { why = "stopped by signal"; break; }
     if (cyc == 16) top->rst_n = 1;
     top->clk = 1;
     top->eval();
@@ -268,7 +276,7 @@ int main(int argc, char** argv) {
           rx_state = -1;
           const char c = char(rx_byte);
           if (!quiet) { std::fputc(c, stdout); std::fflush(stdout); }
-          if (logf) std::fputc(c, logf);
+          if (logf) { std::fputc(c, logf); if (c == '\n') std::fflush(logf); }
           if (c == '\n') { on_line(line); line.clear(); } else if (c != '\r') line += c;
           if (!inj_armed) {
             console_tail += c;
