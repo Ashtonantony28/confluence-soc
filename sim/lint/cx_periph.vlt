@@ -1,0 +1,5 @@
+`verilator_config
+// CX-1 peripheral lint waivers (ADR 0007).
+// UNUSEDPARAM on cx_periph_pkg: each shared constant is used by some block, but the linter
+//   reports every constant that the current top does not read. Waived for the package only.
+lint_off -rule UNUSEDPARAM -file "*rtl/pkg/cx_periph_pkg.sv"
