@@ -1,0 +1,47 @@
+# CX-1 chip integration (ADR 0010): chip lint, generated software contract up to date, the
+# Verilator chip model and the chip-level C tests (sw/tests) booted through the boot ROM.
+# Bounded: the whole job has a 60-minute cap and every test its own cycle budget
+# (tb/chip/run_tests.py). The OS boot (docs/computer/boot-logs/) is not part of CI: it takes
+# tens of minutes of simulation.
+name: cx-chip
+on:
+  push:
+    paths: ["rtl/**", "regs/**", "sw/**", "tb/chip/**", "tb/mem/**", "sim/lint/**", "scripts/**",
+            "third_party/**", "Makefile", "requirements.txt", ".github/workflows/cx-chip.yml"]
+  pull_request:
+    paths: ["rtl/**", "regs/**", "sw/**", "tb/chip/**", "tb/mem/**", "sim/lint/**", "scripts/**",
+            "third_party/**", "Makefile", "requirements.txt", ".github/workflows/cx-chip.yml"]
+jobs:
+  chip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Cache Verilator 5.054
+        uses: actions/cache@v4
+        with:
+          path: /opt/verilator-5.054
+          key: verilator-5.054-${{ runner.os }}
+      - name: Toolchain (scripts/setup-toolchain.sh) + dtc
+        run: |
+          scripts/setup-toolchain.sh
+          sudo apt-get install -y -qq device-tree-compiler >/dev/null
+          echo /opt/verilator-5.054/bin >> "$GITHUB_PATH"
+      - name: Chip lint (Verilator -Wall)
+        run: make lint-chip
+      - name: Software contract (cx1_map.h, cx1_regs.h, cx1.dtb) up to date
+        run: make sw-gen-check
+      - name: Chip model + chip-level C tests
+        timeout-minutes: 40
+        run: make test-chip PJ=2
+      - name: Logs and frame dumps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cx-chip-logs
+          path: |
+            build/chip/tests/**/*.log
+            build/chip/tests/**/*.png
