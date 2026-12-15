@@ -1,0 +1,5 @@
+`verilator_config
+// Prism GPU (ADR 0009): package constants are shared by many modules, so any one lint top leaves
+// most of them unused. Only the packages are waived; module code stays -Wall clean.
+lint_off -rule UNUSEDPARAM -file "*rtl/pkg/prism_isa_pkg.sv"
+lint_off -rule UNUSEDPARAM -file "*rtl/pkg/prism_pkg.sv"

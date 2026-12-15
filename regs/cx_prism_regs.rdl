@@ -1,0 +1,78 @@
+// cx_prism_regs: Prism GPU CSRs at 0x1100_0000 (docs/computer/gpu/COMMANDS.md, FROZEN v1; ADR 0009).
+// AXI4-Lite, 32-bit registers, the low 16 address bits decoded (unmapped offsets answer SLVERR).
+// Generated RTL regs/gen/rtl/cx_prism_regs.sv is instantiated by rtl/gpu/cx_prism.sv; the command
+// processor (rtl/gpu/prism_cmdproc.sv) drives every hw=w field.
+addrmap cx_prism_regs {
+    name = "CX-1 Prism GPU";
+    default regwidth = 32;
+
+    reg { name = "Identity";
+        field { sw = r; hw = na; } id[32] = 0x5052534D;
+    } ID @ 0x000;
+    reg { name = "ISA version";
+        field { desc = "0x0001_0000 = ISA v1.0"; sw = r; hw = na; } version[32] = 0x00010000;
+    } VERSION @ 0x004;
+    reg { name = "Capabilities 0";
+        field { sw = r; hw = w; } cores[8];
+        field { sw = r; hw = w; } threads[8];
+        field { sw = r; hw = w; } warps[8];
+        field { sw = r; hw = w; } regs[8];
+    } CAPS0 @ 0x008;
+    reg { name = "Capabilities 1";
+        field { sw = r; hw = w; } smem_bytes[16];
+        field { sw = r; hw = w; } atom[1];
+        field { sw = r; hw = w; } fp32[1];
+        field { sw = r; hw = w; } log2_stack[27:24];
+    } CAPS1 @ 0x00C;
+    reg { name = "Control";
+        field { desc = "Ring processing enable"; sw = rw; hw = r; } enable[1] = 0;
+        field { desc = "Soft reset (self-clearing): drops the ring, clears STATUS.FAULT, FAULT_* and IRQ_STATUS";
+                sw = rw; hw = r; singlepulse; } soft_reset[1] = 0;
+    } CTRL @ 0x010;
+    reg { name = "Status";
+        field { sw = r; hw = w; } busy[1];
+        field { desc = "Sticky until soft reset"; sw = r; hw = w; } fault[1];
+        field { desc = "HEAD == TAIL"; sw = r; hw = w; } empty[1];
+    } STATUS @ 0x014;
+    reg { name = "Interrupt enable";
+        field { sw = rw; hw = r; } fence[1] = 0;
+        field { sw = rw; hw = r; } fault[1] = 0;
+    } IRQ_EN @ 0x018;
+    reg { name = "Interrupt status (W1C); IRQ = OR(IRQ_STATUS & IRQ_EN)";
+        field { sw = rw; onwrite = woclr; hw = r; hwset; hwclr; } fence[1] = 0;
+        field { sw = rw; onwrite = woclr; hw = r; hwset; hwclr; } fault[1] = 0;
+    } IRQ_STATUS @ 0x01C;
+    reg { name = "Ring base (byte address, 32-byte aligned)";
+        field { sw = rw; hw = r; } addr[32] = 0;
+    } RING_BASE @ 0x020;
+    reg { name = "Ring size (bytes, power of two, >= 64)";
+        field { sw = rw; hw = r; } bytes[32] = 0;
+    } RING_SIZE @ 0x024;
+    reg { name = "Ring head (consumer byte offset, GPU)";
+        field { sw = r; hw = w; } offset[32];
+    } RING_HEAD @ 0x028;
+    reg { name = "Ring tail (producer byte offset, driver)";
+        field { sw = rw; hw = r; hwclr; } offset[32] = 0;
+    } RING_TAIL @ 0x02C;
+    reg { name = "Last completed FENCE value";
+        field { sw = r; hw = w; } value[32];
+    } FENCE @ 0x030;
+    reg { name = "Fault address";
+        field { sw = r; hw = w; } addr[32];
+    } FAULT_ADDR @ 0x034;
+    reg { name = "Fault info";
+        field { desc = "ISA.md fault cause"; sw = r; hw = w; } cause[8];
+        field { sw = r; hw = w; } pc[31:16];
+    } FAULT_INFO @ 0x038;
+    reg { name = "Fault context";
+        field { sw = r; hw = w; } core[8];
+        field { sw = r; hw = w; } warp[8];
+        field { desc = "block linear index (low 16 bits)"; sw = r; hw = w; } block[31:16];
+    } FAULT_CTX @ 0x03C;
+    reg { name = "Busy cycles (free-running)";
+        field { sw = r; hw = w; } count[32];
+    } CYCLES @ 0x040;
+    reg { name = "Warp instructions issued";
+        field { sw = r; hw = w; } count[32];
+    } INSTRET @ 0x044;
+};

@@ -1,0 +1,13 @@
+rtl/pkg/prism_isa_pkg.sv
+rtl/pkg/prism_pkg.sv
+regs/gen/rtl/cx_prism_regs_pkg.sv
+regs/gen/rtl/cx_prism_regs.sv
+rtl/gpu/prism_decode.sv
+rtl/gpu/prism_alu.sv
+rtl/gpu/prism_div.sv
+rtl/gpu/prism_cache.sv
+rtl/gpu/prism_simt.sv
+rtl/gpu/prism_core.sv
+rtl/gpu/prism_mem_arb.sv
+rtl/gpu/prism_cmdproc.sv
+rtl/gpu/cx_prism.sv

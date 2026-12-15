@@ -23,6 +23,11 @@ peakrdl c-header cx_l2_ctl.rdl -o "$OUT/c/cx_l2_ctl.h"
 for b in cx_sys_ctrl_regs cx_hart1_ctl_regs cx_display_regs; do
   peakrdl regblock "$b.rdl" -o "$OUT/rtl" --cpuif apb4-flat $RB_OPTS
 done
+# Prism GPU CSRs (ADR 0009): its 64 KiB window decodes the low 16 address bits, so the block is
+# generated with a 16-bit address (unmapped offsets inside the window answer SLVERR).
+peakrdl regblock cx_prism_regs.rdl -o "$OUT/rtl" --cpuif axi4-lite-flat --default-reset rst_n \
+  --addr-width 16 --err-if-bad-addr
+peakrdl c-header cx_prism_regs.rdl -o "$OUT/c/cx_prism_regs.h"
 peakrdl uvm confluence_soc.rdl -o "$OUT/ral/confluence_soc_ral_pkg.sv"
 # Post-process (ADR 0004 allows this, hand edits are not allowed): peakrdl-uvm creates maps with
 # UVM_NO_ENDIAN, which Accellera UVM 1800.2-2017 rejects on every access (MAPNOENDIANESS) even
