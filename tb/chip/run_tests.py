@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
+import os
 import subprocess
 import sys
 import time
@@ -29,7 +30,10 @@ TESTS = {
     "npu":     (4_000_000, []),
     "hart1":   (4_000_000, []),
     "gpu":     (2_000_000, []),
+    "fpu":     (3_000_000, ["+commit_log=rtl.trace"]),
 }
+# cx1-emu (ferrite/emu) for the commit-log cross-check; the check is skipped when it is absent
+EMU = Path(os.environ.get("CX1_EMU", "/mnt/project-files/ferrite/emu/cx1-emu-linux-x86_64"))
 
 
 def read_png_rgb(path: Path) -> tuple[int, int, bytes]:
@@ -79,7 +83,36 @@ def check_display(out: Path) -> str:
     return f"{bad} pixels differ" if bad else ""
 
 
-CHECKS = {"display": check_display}
+def find_emu() -> Path | None:
+    """The emulator binary; the shared copy is not executable, so run a private copy of it."""
+    if not EMU.exists():
+        return None
+    if EMU.stat().st_mode & 0o111:
+        return EMU
+    local = ROOT / "build/cx1-emu"
+    if not local.exists() or local.stat().st_mtime < EMU.stat().st_mtime:
+        local.parent.mkdir(parents=True, exist_ok=True)
+        local.write_bytes(EMU.read_bytes())
+        local.chmod(0o755)
+    return local
+
+
+def check_trace(out: Path) -> str:
+    """RTL commit log vs cx1-emu running the same boot ROM + image (tb/chip/trace_diff.py)."""
+    emu = find_emu()
+    if emu is None:
+        return ""
+    img = ROOT / "build/sw/tests" / f"{out.name}.bin"
+    subprocess.run([str(emu), "--bootrom", str(ROOT / "build/sw/bootrom.bin"), "--bin", str(img),
+                    "--no-stdin", "--quiet", "--trace", str(out / "emu.trace")],
+                   capture_output=True, timeout=120)
+    p = subprocess.run([sys.executable, str(ROOT / "tb/chip/trace_diff.py"), str(out / "rtl.trace"),
+                        str(out / "emu.trace"), "--start-pc", "0x1000"], capture_output=True, text=True)
+    (out / "trace_diff.log").write_text(p.stdout + p.stderr)
+    return "" if p.returncode == 0 else "commit log differs from cx1-emu (trace_diff.log)"
+
+
+CHECKS = {"display": check_display, "fpu": check_trace}
 
 
 def run(model: Path, name: str) -> tuple[str, bool, str, float]:

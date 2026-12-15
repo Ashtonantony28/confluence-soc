@@ -2,7 +2,10 @@
 //
 //   Vcx1_tb +image=sw.bin|sw.hex64 [+max_cycles=N] [+log=console.log] [+uart_in=FILE]
 //           [+uart_in_after=STRING] [+uart_in_gap=CLKS] [+uart_div=14] [+boot=3] [+fb=PREFIX]
-//           [+trace=N] [+gpio=HEX] [+quiet]
+//           [+trace=N] [+gpio=HEX] [+quiet] [+commit_log=FILE [+commit_log_from=CYCLE]]
+//
+// - +commit_log writes a Spike / cx1-emu --trace format commit log of both harts (cx1_tb.sv;
+//   compare with tb/chip/trace_diff.py, ADR 0011).
 //
 // - The image is copied into the SDRAM model at 0x8000_0000 before reset is released
 //   (.bin: flat bytes; .hex64: one 64-bit little-endian word per line, vortex_ram format).

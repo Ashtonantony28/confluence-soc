@@ -116,5 +116,99 @@ module cx1_tb #(
   assign h0_mcause  = u_chip.u_hart0.g_priv.u_core.u_csr.mcause_r;
   assign h0_mepc    = u_chip.u_hart0.g_priv.u_core.u_csr.mepc_r;
   assign h0_mtval   = u_chip.u_hart0.g_priv.u_core.u_csr.mtval_r;
+  // ---------------------------------------------------------------- commit log (+commit_log=FILE)
+  // Spike / cx1-emu --trace format (ferrite/emu/README.md "Commit trace", SPEC v0.5 sec. 12), one
+  // line per retired instruction, so an RTL run diffs against the emulator line by line:
+  //   core   0: 3 0x0000000080000000 (0x00000297) x5  0x0000000080000000
+  //   core   0: 1 0x...  (0x00223823) mem 0x<va> 0x<store data at access width>
+  //   core   0: exception cause 0x2 tval 0x... epc 0x...  /  core   0: interrupt cause 0x8... epc 0x...
+  // Hart 0's dbg_* ports carry pc/rd/value only, so the log is built from the core's own
+  // execute-cycle signals (pre-instruction privilege, instruction bits, virtual data address,
+  // store data). Hart 1 (vortex_ooo_core) exposes only pc/rd/value per commit slot: its lines are
+  // always privilege 3, the instruction bits are the last word hart 1 fetched at that pc, and
+  // memory fields are omitted. +commit_log_from=N starts logging at cycle N.
+  int          cl_fd = 0;
+  longint unsigned cl_cyc = 0, cl_from = 0;
+  string       cl_path;
+  initial begin
+    if ($value$plusargs("commit_log=%s", cl_path)) begin
+      cl_fd = $fopen(cl_path, "w");
+      if (cl_fd == 0) $display("cx1_tb: cannot open commit log %s", cl_path);
+      void'($value$plusargs("commit_log_from=%d", cl_from));
+    end
+  end
+  final if (cl_fd != 0) $fclose(cl_fd);
+  always_ff @(posedge clk) cl_cyc <= cl_cyc + 1;
+
+  function automatic string cl_reg(input bit fp, input logic [4:0] rd, input logic [63:0] v);
+    string pad, kind;
+    if (rd < 5'd10) pad = "  ";              // Spike's "%-2d " field
+    else            pad = " ";
+    if (fp) kind = "f";
+    else    kind = "x";
+    return $sformatf(" %s%0d%s0x%016h", kind, rd, pad, v);
+  endfunction
+  function automatic string cl_val(input logic [1:0] size, input logic [63:0] v);
+    unique case (size)
+      2'd0:    return $sformatf("0x%02h", v[7:0]);
+      2'd1:    return $sformatf("0x%04h", v[15:0]);
+      2'd2:    return $sformatf("0x%08h", v[31:0]);
+      default: return $sformatf("0x%016h", v);
+    endcase
+  endfunction
+
+`define H0 u_chip.u_hart0.g_priv.u_core
+  always_ff @(posedge clk) begin
+    if (cl_fd != 0 && cl_cyc >= cl_from && `H0.en && `H0.running) begin
+      if (`H0.take_irq) begin
+        $fwrite(cl_fd, "core   0: interrupt cause 0x%0h epc 0x%016h\n",
+                {1'b1, 57'd0, `H0.trap_code}, `H0.pc);
+      end else if (`H0.trap) begin
+        $fwrite(cl_fd, "core   0: exception cause 0x%0h tval 0x%016h epc 0x%016h\n",
+                `H0.trap_code, `H0.trap_tval, `H0.pc);
+      end else if (`H0.retire) begin
+        automatic string l;
+        automatic logic is_ld = `H0.is_load || `H0.fp_ld || `H0.is_lr;
+        automatic logic is_st = `H0.is_store || `H0.fp_st || (`H0.is_sc && `H0.sc_ok);
+        if (`H0.is_c) l = $sformatf("core   0: %0d 0x%016h (0x%04h)", `H0.priv, `H0.pc, `H0.half0);
+        else          l = $sformatf("core   0: %0d 0x%016h (0x%08h)", `H0.priv, `H0.pc, `H0.inst_raw);
+        if (`H0.f_we) l = {l, cl_reg(1'b1, `H0.rd_addr, `H0.f_wdata)};
+        else if (`H0.reg_we && `H0.rd_addr != 5'd0) l = {l, cl_reg(1'b0, `H0.rd_addr, `H0.wb_data)};
+        if (`H0.is_amo_rmw)
+          l = {l, $sformatf(" mem 0x%016h mem 0x%016h ", `H0.mem_va, `H0.mem_va),
+               cl_val(`H0.mem_size, `H0.dmem_wdata)};
+        else if (is_st)
+          l = {l, $sformatf(" mem 0x%016h ", `H0.mem_va), cl_val(`H0.mem_size, `H0.dmem_wdata)};
+        else if (is_ld)
+          l = {l, $sformatf(" mem 0x%016h", `H0.mem_va)};
+        $fwrite(cl_fd, "%s\n", l);
+      end
+    end
+  end
+`undef H0
+
+  // hart 1: commit slots 0 then 1, on its gated clock (each registered report is seen once)
+  logic [31:0] h1_fetched [longint unsigned];
+  function automatic string h1_line(input logic [63:0] pc, input logic wbv, input logic [4:0] rd,
+                                    input logic [63:0] v);
+    automatic logic [31:0] w = h1_fetched.exists(pc) ? h1_fetched[pc] : 32'h0;
+    automatic string l = $sformatf("core   1: 3 0x%016h (0x%08h)", pc, w);
+    if (wbv && rd != 5'd0) l = {l, cl_reg(1'b0, rd, v)};
+    return l;
+  endfunction
+  always @(posedge u_chip.h1_gclk) begin
+    if (cl_fd != 0 && u_chip.h1_rst_n) begin
+      h1_fetched[u_chip.h1_imem_addr]  = u_chip.h1_imem_rdata;
+      h1_fetched[u_chip.h1_imem_addr1] = u_chip.h1_imem_rdata1;
+      if (cl_cyc >= cl_from) begin
+        if (u_chip.h1_dbg_rv)
+          $fwrite(cl_fd, "%s\n", h1_line(u_chip.h1_dbg_pc, u_chip.h1_dbg_wbv, u_chip.h1_dbg_rd,
+                                         u_chip.h1_dbg_wbd));
+        if (u_chip.h1_dbg1_rv)
+          $fwrite(cl_fd, "%s\n", h1_line(u_chip.h1_dbg1_pc, u_chip.h1_dbg1_wbv, u_chip.h1_dbg1_rd,
+                                         u_chip.h1_dbg1_wbd));
+      end
+    end
+  end
 endmodule
 `default_nettype wire

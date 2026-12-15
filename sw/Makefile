@@ -31,6 +31,8 @@ $(OUT)/bootrom.hex64: $(OUT)/bootrom.bin
 $(OUT)/tests/%.elf: tests/%.c common/crt0.S common/cx1_lib.c common/cx1.h common/link.ld include/cx1_map.h include/cx1_regs.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -T common/link.ld -o $@ common/crt0.S common/cx1_lib.c $< -lgcc
+# fpu.c exercises F/D on hart 0 (RV64GC): FP instructions, integer (lp64) ABI as the library.
+$(OUT)/tests/fpu.elf: CFLAGS := $(subst rv64im_zicsr,rv64imafdc_zicsr,$(CFLAGS))
 $(OUT)/tests/%.bin: $(OUT)/tests/%.elf
 	$(OBJCOPY) -O binary $< $@
 
