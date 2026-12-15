@@ -43,6 +43,8 @@ package cx_periph_pkg;
   localparam int SRC_GPIO1 = 14;             // GPIO pin p (1..15) -> source SRC_GPIO1 + p - 1
 
   localparam int GPIO_N = 16;
+  // I2C bit-controller commands (cx_i2c -> cx_i2c_bit)
+  localparam logic [1:0] I2C_START = 2'd0, I2C_STOP = 2'd1, I2C_WRITE = 2'd2, I2C_READ = 2'd3;
   localparam int SPI_FIFO_DEPTH = 8;         // sifive,fifo-depth
   localparam int UART_FIFO_DEPTH = 16;
 

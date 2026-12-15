@@ -32,7 +32,7 @@ DISP = [G / "cx_display_regs_pkg.sv", G / "cx_display_regs.sv", P / "cx_fifo.sv"
         P / "cx_vga_timing.sv", P / "cx_display.sv"]
 BRIDGE = [ROOT / "rtl/lib/cf_fifo.sv", ROOT / "rtl/bridge/axi2axil.sv", ROOT / "rtl/bridge/axil2apb.sv"]
 
-# bench name -> (toplevel, sources, test module)
+# bench name -> (toplevel, sources, test module); PARAMS overrides module parameters
 BENCHES = {
     "clint":   ("cx_clint", [P / "cx_clint.sv"], "test_cx_clint"),
     "plic":    ("cx_plic", [P / "cx_plic.sv"], "test_cx_plic"),
@@ -43,10 +43,12 @@ BENCHES = {
     "i2c":     ("cx_i2c", I2C, "test_cx_i2c"),
     "gpio":    ("cx_gpio", [P / "cx_gpio.sv"], "test_cx_gpio"),
     "subsys":  ("cx_periph_subsystem",
-                BRIDGE + UART + [P / "cx_spi.sv"] + I2C + SYS + DISP[:2] + DISP[3:] +
-                [P / "cx_clint.sv", P / "cx_plic.sv", P / "cx_gpio.sv", P / "cx_apb_decoder.sv",
-                 P / "cx_periph_subsystem.sv"], "test_cx_subsystem"),
+                [ROOT / l.strip() for l in (ROOT / "rtl/periph/files.f").read_text().splitlines()
+                 if l.strip() and not l.startswith("#")], "test_cx_subsystem"),
 }
+
+
+PARAMS = {"spi": {"NCS": 2}}
 
 
 def uniq(xs):
@@ -67,7 +69,7 @@ def run_bench(name, defines, seed):
     bdir.mkdir(parents=True, exist_ok=True)
     try:
         r.build(sources=uniq(PKG + srcs), hdl_toplevel=top, build_dir=bdir,
-                defines={d: 1 for d in defines}, build_args=[str(v) for v in VLT] + ["-Wno-fatal", "-j", "2"],
+                defines={d: 1 for d in defines}, parameters=PARAMS.get(name, {}), build_args=[str(v) for v in VLT] + ["-Wno-fatal", "-j", "2"],
                 timescale=("1ns", "1ps"), log_file=bdir / "build.log")
         xml = r.test(test_module=mod, hdl_toplevel=top, build_dir=bdir, test_dir=bdir,
                      extra_env={"PYTHONPATH": str(TB) + os.pathsep + os.environ.get("PYTHONPATH", "")},
