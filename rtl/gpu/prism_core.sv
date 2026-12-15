@@ -179,8 +179,14 @@ module prism_core
   logic [BEAT_W-1:0] st_wdata;
   logic [BEAT_BYTES-1:0] st_wstrb;
 
+  logic dc_inv;
+`ifdef MUTANT_PRISM_NO_DINV
+  assign dc_inv = 1'b0;      // mutant (make mutate-gpu): D$ not invalidated at LAUNCH
+`else
+  assign dc_inv = inv;
+`endif
   prism_cache #(.LINES(DCACHE_LINES)) u_dcache (
-    .clk(clk), .rst_n(rst_n), .inv(inv),
+    .clk(clk), .rst_n(rst_n), .inv(dc_inv),
     .addr(maddr), .hit(dc_hit), .rbeat(dc_beat),
     .fill_we(st == S_DFILL && m_resp_valid), .fill_first(fill_beat == '0), .fill_last(m_resp_last),
     .fill_ok(!fill_err && !m_resp_err), .fill_addr(maddr), .fill_beat(fill_beat), .fill_data(m_resp_data),
@@ -302,7 +308,12 @@ module prism_core
   logic              ml_any;
   always_comb begin
     ml = '0; ml_any = 1'b0;
+`ifdef MUTANT_PRISM_LANE_ORDER
+    // mutant (make mutate-gpu): lanes in descending order, so the lowest thread wins a shared address
+    for (int l = 0; l < LANES; l++)
+`else
     for (int l = LANES - 1; l >= 0; l--)
+`endif
       if (rem_mask[l]) begin ml = LID_W'(l); ml_any = 1'b1; end
   end
 

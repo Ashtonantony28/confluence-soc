@@ -6,7 +6,7 @@ RTL_LIB := rtl/lib/cf_fifo.sv rtl/lib/cf_rr_arb.sv
 .PHONY: lint smoke-build vip-test test-xbar test-bridge formal-xbar formal-xbar-bmc \
         regs regs-check regs-html test-ral nanoxl-traces test-nanoxl spikemesh-traces test-spikemesh mutate-router \
         cpu-traces test-cpu-axi lint-mem test-mem test-mem-stack test-mem-sdram mem-latency mutate-mem \
-        test-xbar-50 test-periph mutate-periph regress clean
+        test-xbar-50 test-periph mutate-periph lint-gpu test-gpu mutate-gpu regress clean
 # CX-1 peripherals (ADR 0008): every module is linted as its own top, then the subsystem.
 CX_LINT_TOPS := cx_fifo cx_apb_decoder cx_clint cx_plic cx_uart_tx cx_uart_rx cx_uart16550 \
                 cx_spi cx_i2c_bit cx_i2c cx_gpio cx_sys_ctrl cx_hart1_ctl cx_vga_timing cx_display \
@@ -25,6 +25,7 @@ lint:
 	for b in $(GEN_BLOCKS); do $(VERILATOR) --lint-only -Wall sim/lint/peakrdl.vlt \
 	  regs/gen/rtl/$${b}_pkg.sv regs/gen/rtl/$$b.sv --top-module $$b || exit 1; done
 	$(MAKE) --no-print-directory lint-mem
+	$(MAKE) --no-print-directory lint-gpu
 	@echo "lint clean"
 
 # M0: Vortex-V SoC + MLACC + NanoXL + SpikeMesh in one Verilator model.
@@ -121,7 +122,29 @@ mutate-periph:
 	python3 tb/cx_periph/run.py --expect-fail --only uart --define MUTANT_UART_NO_TIMEOUT
 	python3 tb/cx_periph/run.py --expect-fail --only spi  --define MUTANT_SPI_RXWM_GE
 
-regress: lint regs-check vip-test test-xbar test-bridge test-ral test-nanoxl test-spikemesh test-cpu-axi test-mem test-periph
+# Prism GPU (ADR 0009, docs/computer/GPU.md): every module linted as its own top, the ISA package
+# checked against the pinned golden model, then cocotb on Verilator: directed ISA tests, the
+# toolchain's golden vectors, the full demo frame (PNG), random programs; plus a single-core, a
+# PIPELINED and a STACK_DEPTH=2 build. GPU_J parallel sims (shared container: at most 2).
+GPU_TOPS := prism_decode prism_alu prism_div prism_cache prism_simt prism_core prism_mem_arb \
+            prism_cmdproc cx_prism
+GPU_J ?= 2
+lint-gpu:
+	python3 scripts/gen_prism_isa_pkg.py --check
+	for t in $(GPU_TOPS); do $(VERILATOR) --lint-only -Wall sim/lint/prism.vlt sim/lint/peakrdl.vlt \
+	  -f rtl/gpu/files.f --top-module $$t || exit 1; done
+	@echo "lint-gpu clean"
+test-gpu: lint-gpu
+	python3 tb/gpu/run.py -j $(GPU_J) --only isa,random,vectors,frame
+	python3 tb/gpu/run.py -j $(GPU_J) --cores 1 --only isa,vectors --env PRISM_VECTORS=matmul_i8_00,conv3x3_00
+	python3 tb/gpu/run.py -j $(GPU_J) --pipelined --only isa,vectors
+	python3 tb/gpu/run.py --stack 2 --only isa --env COCOTB_TEST_FILTER=stack_overflow
+# every mutant must make the directed ISA bench fail
+mutate-gpu:
+	python3 tb/gpu/run.py --only isa --define MUTANT_PRISM_LANE_ORDER --expect-fail
+	python3 tb/gpu/run.py --only isa --define MUTANT_PRISM_NO_DINV --expect-fail
+
+regress: lint regs-check vip-test test-xbar test-bridge test-ral test-nanoxl test-spikemesh test-cpu-axi test-mem test-periph test-gpu
 
 clean:
 	rm -rf build reports formal/xbar/xbar_bmc formal/xbar/xbar_prove formal/xbar/xbar_pdr

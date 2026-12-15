@@ -34,6 +34,8 @@ async def golden_vectors(dut):
     report = []
     for name in vectors():
         model_mem, L, vcfg, doc = load_vector(VDIR / f"{name}.json", regions={0x8000_0000: 8 << 20, 0x0800_0000: 64 << 10})
+        # results do not depend on the core count (blocks are independent; the vectors use no coreid)
+        vcfg.num_cores = cfg.num_cores
         assert vcfg == cfg, f"{name}: vector config {vcfg} != RTL build {cfg}"
         mem.load_model(Memory({0x8000_0000: 8 << 20, 0x0800_0000: 64 << 10}))
         mem.load_model(model_mem)

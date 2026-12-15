@@ -42,7 +42,8 @@ def build(tag, params, defines):
     return r, bdir
 
 
-def run_test(r, bdir, name, env, seed):
+def run_test(tag, params, defines, name, env, seed):
+    r, bdir = build(tag, params, defines)   # up to date: a no-op that gives this thread its own runner
     mod, extra = TESTS[name]
     tdir = bdir / name
     tdir.mkdir(parents=True, exist_ok=True)
@@ -70,15 +71,17 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--pipelined", action="store_true")
     ap.add_argument("--cores", type=int, default=4)
+    ap.add_argument("--stack", type=int, default=16, help="STACK_DEPTH (4 for the overflow test)")
     ap.add_argument("--env", action="append", default=[], help="KEY=VALUE passed to the tests")
     ap.add_argument("--expect-fail", action="store_true", help="mutation run: pass iff some test fails")
     a = ap.parse_args()
-    params = {"NUM_CORES": a.cores, "PIPELINED": int(a.pipelined)}
-    tag = f"c{a.cores}" + ("_p" if a.pipelined else "") + "".join("_" + d.lower() for d in a.define)
-    env = {"PRISM_CORES": str(a.cores), **dict(kv.split("=", 1) for kv in a.env)}
+    params = {"NUM_CORES": a.cores, "PIPELINED": int(a.pipelined), "STACK_DEPTH": a.stack}
+    tag = f"c{a.cores}" + ("_p" if a.pipelined else "") + (f"_s{a.stack}" if a.stack != 16 else "") + "".join("_" + d.lower() for d in a.define)
+    env = {"PRISM_CORES": str(a.cores), "PRISM_STACK": str(a.stack), "PRISM_SEED": str(a.seed),
+           "PRISM_PIPELINED": str(int(a.pipelined)), **dict(kv.split("=", 1) for kv in a.env)}
     t0 = time.time()
     try:
-        r, bdir = build(tag, params, a.define)
+        build(tag, params, a.define)
     except Exception as e:  # noqa: BLE001
         print(f"BUILD FAIL {tag}: {e}")
         sys.exit(0 if a.expect_fail else 1)
@@ -87,7 +90,7 @@ def main():
     allok = True
     anyfail = False
     with cf.ThreadPoolExecutor(max_workers=a.j) as ex:
-        for name, ok, dt, msg in ex.map(lambda n: run_test(r, bdir, n, env, a.seed), names):
+        for name, ok, dt, msg in ex.map(lambda n: run_test(tag, params, a.define, n, env, a.seed), names):
             anyfail |= not ok
             allok &= ok
             tag2 = ("SURVIVED" if ok else "KILLED") if a.expect_fail else ("PASS" if ok else "FAIL")

@@ -46,7 +46,8 @@ def cfg_from_env() -> Config:
     e = os.environ
     return Config(num_cores=int(e.get("PRISM_CORES", 4)), threads_per_core=int(e.get("PRISM_THREADS", 8)),
                   warps_per_core=int(e.get("PRISM_WARPS", 2)), num_regs=32,
-                  smem_bytes=int(e.get("PRISM_SMEM", 1024)), stack_depth=16, atomics=True)
+                  smem_bytes=int(e.get("PRISM_SMEM", 1024)), stack_depth=int(e.get("PRISM_STACK", 16)),
+                  atomics=True)
 
 
 async def start(dut):
@@ -324,3 +325,61 @@ def model_trace_by_block(trace):
     for b, w, pc in trace:
         out.setdefault(b, []).append((w, pc))
     return out
+
+
+PROG = SDRAM                       # program at the start of SDRAM
+ARGS = SDRAM + 0x1_0000            # argument buffer
+DATA = SDRAM + 0x2_0000            # data buffers
+
+
+class Bench:
+    """One cx_prism + Python memory + driver; `check` runs a launch on the RTL and on the golden model
+    from the same memory image and requires identical SDRAM and identical fault reports."""
+
+    def __init__(self, dut):
+        self.dut = dut
+        self.cfg = cfg_from_env()
+        self.mem = AxiMem(dut)
+        self.gpu = Gpu(dut, self.mem)
+        self.cases = 0
+        self.timeout_us = 40_000          # 1 M cycles per launch
+
+    async def init(self):
+        await self.gpu.init()
+
+    async def check(self, words, L: Launch, setup=None, name="", compare_mem=True, fault_fields=None,
+                    expect_cause=None, sdram_cmp=None):
+        from prism.asm import assemble
+        if isinstance(words, str):
+            words = assemble(words)
+        m = Memory(dict(REGIONS))
+        m.write_words(L.prog_base, words)
+        if setup:
+            setup(m)
+        self.mem.load_model(m)
+        tag = name or f"case{self.cases}"
+        self.dut._log.debug(f"case {tag}")
+        status, rfault, cycles, instr = await self.gpu.launch(L, timeout_us=self.timeout_us)
+        mfault, mst = model_run(m, L, self.cfg)
+        self.cases += 1
+        if mfault or rfault:
+            assert mfault and rfault, f"{tag}: model fault {mfault} vs RTL fault {rfault}"
+            keys = fault_fields or ("cause", "pc", "addr", "warp", "block", "core")
+            for k in keys:
+                assert mfault[k] == rfault[k], f"{tag}: fault {k}: model {mfault} RTL {rfault}"
+            if expect_cause is not None:
+                assert rfault["cause"] == expect_cause, f"{tag}: expected cause {expect_cause}, {rfault}"
+            await self.gpu.recover()
+        else:
+            assert expect_cause is None, f"{tag}: expected fault {expect_cause}, none"
+            assert instr == mst.warp_instructions, f"{tag}: INSTRET {instr} != model {mst.warp_instructions}"
+        if compare_mem:
+            rtl = self.mem.to_model()
+            (b, a_r), (b2, a_m) = rtl.regions[1], m.regions[1]
+            assert b == SDRAM and b2 == SDRAM
+            if sdram_cmp is not None:
+                a_r, a_m = sdram_cmp(a_r), sdram_cmp(a_m)
+            d = np.nonzero(a_r != a_m)[0]
+            assert len(d) == 0, f"{tag}: {len(d)} SDRAM bytes differ from the model, first {SDRAM + int(d[0]):#x} " \
+                f"rtl {int(a_r[d[0]]):#x} model {int(a_m[d[0]]):#x}"
+        return rfault, cycles, instr

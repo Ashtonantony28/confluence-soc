@@ -1,0 +1,47 @@
+# Prism GPU (ADR 0009): lint, generated ISA package and registers up to date, cocotb tests against the
+# pinned golden model (directed, golden vectors, the demo frame, random programs), mutants.
+# Standalone job: it touches no other workflow. Toolchain per ADR 0005 (Verilator 5.054).
+name: cx-gpu
+on:
+  push:
+    paths: ["rtl/gpu/**", "rtl/pkg/prism_*", "regs/cx_prism_regs.rdl", "regs/gen/**", "tb/gpu/**",
+            "sim/lint/**", "scripts/gen_regs.sh", "scripts/gen_prism_isa_pkg.py", "Makefile",
+            "requirements.txt", ".github/workflows/cx-gpu.yml"]
+  pull_request:
+    paths: ["rtl/gpu/**", "rtl/pkg/prism_*", "regs/cx_prism_regs.rdl", "regs/gen/**", "tb/gpu/**",
+            "sim/lint/**", "scripts/gen_regs.sh", "scripts/gen_prism_isa_pkg.py", "Makefile",
+            "requirements.txt", ".github/workflows/cx-gpu.yml"]
+jobs:
+  gpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Cache Verilator 5.054
+        uses: actions/cache@v4
+        with:
+          path: /opt/verilator-5.054
+          key: verilator-5.054-${{ runner.os }}
+      - name: Toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq help2man flex bison libfl-dev autoconf ccache make g++ >/dev/null
+          if [ ! -x /opt/verilator-5.054/bin/verilator ]; then
+            git clone -q --depth 1 -b v5.054 https://github.com/verilator/verilator /tmp/vl
+            (cd /tmp/vl && autoconf && ./configure -q --prefix=/opt/verilator-5.054 && make -j"$(nproc)" >/dev/null && sudo make install >/dev/null)
+          fi
+          echo /opt/verilator-5.054/bin >> "$GITHUB_PATH"
+          pip install -q -r requirements.txt
+      - name: Generated registers up to date
+        run: make regs-check
+      - name: Lint (Verilator -Wall) + ISA package up to date
+        run: make lint-gpu
+      - name: cocotb tests
+        run: make test-gpu GPU_J=2
+      - name: Frame PNG matches the committed one
+        run: git diff --exit-code docs/computer/media/
+      - name: Mutants are killed
+        run: make mutate-gpu

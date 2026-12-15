@@ -123,7 +123,8 @@ until the OS writes its start address and release bit in the hart 1 control bloc
   I-cache and D-cache, wrapped with AXI-Lite CSRs and an AXI4 master so kernels and data live in
   SDRAM. Shaders are GPU kernels: a vertex transform, a triangle rasteriser and fragment shader
   (fixed-point), and compute kernels; they write RGB565 into the framebuffer that the display
-  engine scans out.
+  engine scans out. RTL: `rtl/gpu/cx_prism.sv` (Prism ISA v1, 32-bit instructions), see
+  [GPU.md](GPU.md) and ADR 0009.
 - **Display engine**: reads a framebuffer from SDRAM, 640x480@60 (or 320x240 pixel-doubled),
   RGB565 on 16 parallel pins + HSYNC/VSYNC/DE/PCLK for a DVI transmitter or resistor-DAC VGA.
 - **NPU**: NanoXL (8x8 int8 systolic array, SFU, command processor), as in Confluence M4.
