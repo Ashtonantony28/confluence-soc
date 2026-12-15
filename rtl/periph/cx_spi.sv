@@ -79,7 +79,11 @@ module cx_spi
     .clk(clk), .rst_n(rst_n), .flush(1'b0), .limit(CW'(DEPTH)), .push(rx_push), .din(rx_sh),
     .pop(rx_pop), .head(rx_head), .count(rx_cnt), .empty(rx_empty), .full(rx_full));
 
+`ifdef MUTANT_SPI_RXWM_GE
+  assign ip  = {rx_cnt >= CW'(rxmark), tx_cnt < CW'(txmark)};   // mutant: off-by-one watermark
+`else
   assign ip  = {rx_cnt > CW'(rxmark), tx_cnt < CW'(txmark)};
+`endif
   assign irq = |(ie & ip);
 
   // ---- read mux

@@ -7,3 +7,5 @@ systemrdl-compiler==1.33.0
 pyyaml
 numpy
 pytest
+cocotb==2.1.0
+pillow

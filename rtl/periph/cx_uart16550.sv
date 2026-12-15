@@ -243,7 +243,9 @@ module cx_uart16550
         to_cnt <= '0; timeout <= 1'b0;
       end else if (tick16 && !timeout) begin
         to_cnt <= to_cnt + TOW'(1);
+`ifndef MUTANT_UART_NO_TIMEOUT
         if (to_cnt + TOW'(1) >= to_limit) timeout <= 1'b1;
+`endif
       end
       // THRE interrupt: set when the transmitter holding register / FIFO becomes empty or when
       // ETBEI is enabled while it is empty; cleared by a THR write or an IIR read that shows it
