@@ -15,6 +15,11 @@
 //   3. fencei (once committed) waits until the write buffer has drained to the L2, then
 //      invalidates the whole I-cache;
 //   4. stall drops (core_clk_en rises) for exactly one cycle with everything held stable.
+// imem_req low means the core does not use port 0's fetch this cycle (hart 0 taking an interrupt,
+// sleeping in WFI, walking a page table): no lookup is made, imem_addr is ignored, and a cycle
+// with no fetch, no data request and no fence.i is released at once (stall stays low). The
+// Vortex-V priv core takes an interrupt only after an unstalled cycle, so a port that stalled
+// every request-free cycle would never let it trap (ADR 0010).
 // A core whose data request does not depend on the word fetched in the same cycle (a pipelined
 // core) therefore takes 2 clocks per instruction on hits; one whose does takes 3 (docs/computer/
 // MEMORY.md). Addresses above 32 bits are access faults (err, no bus access).
@@ -34,6 +39,7 @@ module cx_l1_port
   input  logic                    clk,
   input  logic                    rst_n,
   // ---- core side
+  input  logic                    imem_req,      // port 0 fetch wanted (tie 1 if always)
   input  logic [XLEN-1:0]         imem_addr,
   output logic [31:0]             imem_rdata,
   output logic                    imem_err,
@@ -98,7 +104,7 @@ module cx_l1_port
   assign two  = (FETCH_PORTS == 2);
   assign sel1 = two && i_have0;                       // port 0 is in: look up port 1
   assign ic_addr  = sel1 ? imem_addr1[PA_W-1:0] : imem_addr[PA_W-1:0];
-  assign ic_valid = !i_have0 ? !bad0 : (two && !i_have1 && !bad1);
+  assign ic_valid = !i_have0 ? (imem_req && !bad0) : (two && !i_have1 && !bad1);
 
   cx_l1i #(.SIZE_BYTES(L1I_BYTES), .WAYS(L1_WAYS), .LINE_BYTES(LINE_BYTES), .BEAT_BYTES(XLEN/8)) u_l1i (
     .clk(clk), .rst_n(rst_n),
@@ -110,16 +116,16 @@ module cx_l1_port
 
   // fetch words that become final in this cycle
   logic now0, now1, nxt_used, fin_i;
-  assign now0     = !i_have0 && (bad0 || ic_done);
+  assign now0     = !i_have0 && (!imem_req || bad0 || ic_done);
   // port 1 rides along with port 0 when it is the next word of the same line
-  assign nxt_used = two && now0 && !bad0 && !ic_err && ic_nxt_ok
+  assign nxt_used = two && now0 && imem_req && !bad0 && !ic_err && ic_nxt_ok
                  && (imem_addr1 == imem_addr + XLEN'(IBYTES));
   assign now1     = two && !i_have1 && (nxt_used || (i_have0 && (bad1 || ic_done)));
   assign fin_i    = (i_have0 || now0) && (!two || i_have1 || now1);
 
   always_comb begin
-    imem_rdata  = i_have0 ? ir0 : (bad0 ? '0 : ic_rdata);
-    imem_err    = i_have0 ? ie0 : (bad0 || ic_err);
+    imem_rdata  = i_have0 ? ir0 : ((bad0 || !imem_req) ? '0 : ic_rdata);
+    imem_err    = i_have0 ? ie0 : (imem_req && (bad0 || ic_err));
     imem_rdata1 = '0; imem_err1 = 1'b0;
     if (two) begin
       if (i_have1)       begin imem_rdata1 = ir1;          imem_err1 = ie1; end

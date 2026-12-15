@@ -177,7 +177,7 @@ module cx1_chip
   logic        hart0_meip, hart0_seip, hart1_meip, hart1_mbox_irq, hart1_run;
 
   // ---- hart 0
-  logic [XLEN-1:0] h0_imem_addr, h0_fetch_addr, h0_fetch_hold, h0_dmem_addr, h0_dmem_wdata, h0_dmem_rdata;
+  logic [XLEN-1:0] h0_imem_addr, h0_dmem_addr, h0_dmem_wdata, h0_dmem_rdata;
   logic [31:0]     h0_imem_rdata;
   logic            h0_imem_req, h0_imem_err, h0_dmem_req, h0_dmem_we, h0_dmem_err, h0_stall;
   logic            h0_fencei, h0_wb_err;
@@ -203,14 +203,9 @@ module cx1_chip
     .dbg_wb_rd(h0_dbg_rd), .dbg_wb_data(h0_dbg_wbd), .dbg_mlstat_sat(h0_dbg_sat),
     .dbg_irq(h0_dbg_irq), .dbg_priv(h0_dbg_priv));
 
-  // While hart 0 does not use its fetch (imem_req = 0: page walk, TLB miss, fetch fault), its
-  // imem_addr may be a stale translation. cx_l1_port fetches whatever it is shown, and an
-  // uncached fetch would read a device, so it is shown the last address hart 0 did use.
-  assign h0_fetch_addr = h0_imem_req ? h0_imem_addr : h0_fetch_hold;
-  always_ff @(posedge clk) begin
-    if (!rst_n)                       h0_fetch_hold <= H0_RESET_PC;
-    else if (h0_imem_req && !h0_stall) h0_fetch_hold <= h0_imem_addr;
-  end
+  // While hart 0 does not use its fetch (imem_req = 0: interrupt entry, WFI, page walk) its
+  // imem_addr may be a stale translation; cx_l1_port ignores it and does not stall a
+  // request-free cycle (ADR 0010).
 
   // ---- hart 1: held in reset until hart1_ctl CTRL.run; runs on a gated clock (ADR 0006)
   logic            h1_rst_n, h1_gclk, h1_clk_en;
@@ -262,7 +257,7 @@ module cx1_chip
 
   cx_mem_subsys #(.XLEN(XLEN), .IDW(MIDW)) u_mem (
     .clk(clk), .rst_n(rst_n),
-    .h0_imem_addr(h0_fetch_addr), .h0_imem_rdata(h0_imem_rdata), .h0_imem_err(h0_imem_err),
+    .h0_imem_req(h0_imem_req), .h0_imem_addr(h0_imem_addr), .h0_imem_rdata(h0_imem_rdata), .h0_imem_err(h0_imem_err),
     .h0_dmem_req(h0_dmem_req), .h0_dmem_we(h0_dmem_we), .h0_dmem_addr(h0_dmem_addr),
     .h0_dmem_size(h0_dmem_size), .h0_dmem_wdata(h0_dmem_wdata), .h0_dmem_rdata(h0_dmem_rdata),
     .h0_dmem_err(h0_dmem_err), .h0_fencei(h0_fencei), .h0_stall(h0_stall), .h0_wb_err(h0_wb_err),

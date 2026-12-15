@@ -22,6 +22,7 @@ module cx_mem_subsys
   input  logic                   clk,
   input  logic                   rst_n,
   // ---- hart 0 (stall)
+  input  logic                   h0_imem_req,
   input  logic [XLEN-1:0]        h0_imem_addr,
   output logic [31:0]            h0_imem_rdata,
   output logic                   h0_imem_err,
@@ -134,7 +135,8 @@ module cx_mem_subsys
                .L1_WAYS(L1_WAYS), .LINE_BYTES(LINE_BYTES), .WB_DEPTH(WB_DEPTH),
                .INV_TAG_BITS(INV_TAG_BITS)) u_port0 (
     .clk(clk), .rst_n(rst_n),
-    .imem_addr(h0_imem_addr), .imem_rdata(h0_imem_rdata), .imem_err(h0_imem_err),
+    .imem_req(h0_imem_req), .imem_addr(h0_imem_addr), .imem_rdata(h0_imem_rdata),
+    .imem_err(h0_imem_err),
     .imem_addr1('0), .imem_rdata1(unused_rdata1), .imem_err1(unused_err1),
     .dmem_req(h0_dmem_req), .dmem_we(h0_dmem_we), .dmem_addr(h0_dmem_addr),
     .dmem_size(h0_dmem_size), .dmem_wdata(h0_dmem_wdata), .dmem_rdata(h0_dmem_rdata),
@@ -152,7 +154,7 @@ module cx_mem_subsys
                .L1_WAYS(L1_WAYS), .LINE_BYTES(LINE_BYTES), .WB_DEPTH(WB_DEPTH),
                .INV_TAG_BITS(INV_TAG_BITS)) u_port1 (
     .clk(clk), .rst_n(rst_n),
-    .imem_addr(h1_imem_addr), .imem_rdata(h1_imem_rdata), .imem_err(h1_imem_err),
+    .imem_req(1'b1), .imem_addr(h1_imem_addr), .imem_rdata(h1_imem_rdata), .imem_err(h1_imem_err),
     .imem_addr1(h1_imem_addr1), .imem_rdata1(h1_imem_rdata1), .imem_err1(h1_imem_err1),
     .dmem_req(h1_dmem_req), .dmem_we(h1_dmem_we), .dmem_addr(h1_dmem_addr),
     .dmem_size(h1_dmem_size), .dmem_wdata(h1_dmem_wdata), .dmem_rdata(h1_dmem_rdata),
