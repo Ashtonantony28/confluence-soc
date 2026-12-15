@@ -1,6 +1,6 @@
 // cx1_chip.sv: CX-1, the main chip of the Ferrite computer (ADR 0010, docs/computer/INTEGRATION.md).
 //
-//   hart 0  Vortex-V vortex_core PRIV=1 (M/S/U, Sv39, RV64IMAC)  --+
+//   hart 0  Vortex-V vortex_core PRIV=1 (M/S/U, Sv39, RV64GC)  --+
 //   hart 1  Vortex-V vortex_ooo_core WIDTH=2 + Xmlacc (gated clk) --+-- cx_mem_subsys (L1s + L2)
 //                                                                        | AXI4 master 0
 //   Prism GPU (cx_prism) ---------------------------------- AXI4 master 1 |
@@ -187,10 +187,12 @@ module cx1_chip
   logic [XLEN-1:0] h0_dbg_pc, h0_dbg_wbd;
   logic [4:0]      h0_dbg_rd;
   logic [1:0]      h0_dbg_priv;
+  logic            h0_dbg_wbfp;
+  logic [4:0]      h0_dbg_fflags;
   /* verilator lint_on UNUSEDSIGNAL */
 
   vortex_core #(.XLEN(XLEN), .RESET_PC(H0_RESET_PC), .TOHOST_ADDR(TOHOST_NONE), .PRIV(1'b1),
-                .HARTID(0)) u_hart0 (
+                .HARTID(0), .FPU(1'b1)) u_hart0 (
     .clk(clk), .rst_n(rst_n),
     .imem_addr(h0_imem_addr), .imem_req(h0_imem_req), .imem_rdata(h0_imem_rdata),
     .imem_err(h0_imem_err),
@@ -201,7 +203,8 @@ module cx1_chip
     .irq_meip(hart0_meip), .irq_seip(hart0_seip),
     .dbg_retire_valid(h0_dbg_rv), .dbg_retire_pc(h0_dbg_pc), .dbg_wb_valid(h0_dbg_wbv),
     .dbg_wb_rd(h0_dbg_rd), .dbg_wb_data(h0_dbg_wbd), .dbg_mlstat_sat(h0_dbg_sat),
-    .dbg_irq(h0_dbg_irq), .dbg_priv(h0_dbg_priv));
+    .dbg_irq(h0_dbg_irq), .dbg_priv(h0_dbg_priv), .dbg_wb_fp(h0_dbg_wbfp),
+    .dbg_fflags(h0_dbg_fflags));
 
   // While hart 0 does not use its fetch (imem_req = 0: interrupt entry, WFI, page walk) its
   // imem_addr may be a stale translation; cx_l1_port ignores it and does not stall a
@@ -569,8 +572,8 @@ module cx1_chip
   logic [15:0] test_code;
   localparam int HW_HARTS = 2;
   logic [15:0] hw_cfg;
-  // HW_CFG: [0] GPU, [1] NPU, [2] FPU (no: the PRIV=1 hart is RV64IMAC), [3] MMU, [4] RVV, [11:8] harts
-  assign hw_cfg = {4'd0, 4'(HW_HARTS), 3'd0, 1'b0, 1'b1, 1'b0, NPU, GPU};
+  // HW_CFG: [0] GPU, [1] NPU, [2] FPU (hart 0 FPU=1, RV64GC), [3] MMU, [4] RVV, [11:8] harts
+  assign hw_cfg = {4'd0, 4'(HW_HARTS), 3'd0, 1'b0, 1'b1, 1'b1, NPU, GPU};
 
   /* verilator lint_off UNUSEDSIGNAL */
   logic unused_periph;
