@@ -82,6 +82,7 @@ test-cpu-axi: cpu-traces
 # PJ jobs in parallel (the container is shared; each Verilator build also uses 2 jobs).
 PJ ?= 2
 test-periph:
+	python3 tb/cx_periph/check_dts.py
 	python3 tb/cx_periph/run.py -j $(PJ)
 # every mutant must be killed by its bench (run.py --expect-fail passes iff the bench fails)
 mutate-periph:
