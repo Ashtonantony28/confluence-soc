@@ -71,7 +71,7 @@ board and that the OS thread boots. Everything here is **modelled, not measured*
 | 0x1001_2000 | 4 KiB | SPI2 | CS0 MAX3421E USB host, CS1 W5500 Ethernet |
 | 0x1002_0000 | 4 KiB | I2C0 | board EEPROM, RTC, power monitor |
 | 0x1003_0000 | 4 KiB | GPIO | 16 pins (LEDs, buttons, boot mode) |
-| 0x1004_0000 | 4 KiB | sys_ctrl | chip ID, reset cause, sim exit, scratch |
+| 0x1004_0000 | 4 KiB | sys_ctrl | +0x0 sifive_test exit (0x5555 pass, 0x3333\|code<<16 fail), chip ID, scratch |
 | 0x1005_0000 | 4 KiB | display engine | framebuffer base, mode, vsync irq |
 | 0x1006_0000 | 4 KiB | L2 control | clean/invalidate by range, stats |
 | 0x1007_0000 | 4 KiB | hart 1 control | release, reset PC, mailbox |
@@ -84,6 +84,11 @@ Everything below 0x8000_0000 is uncached device memory except the boot ROM and o
 
 PLIC sources: 1 UART0, 2 UART1, 3 SPI0, 4 SPI1, 5 SPI2, 6 I2C0, 7 GPIO, 8 display vsync, 9 GPU
 done, 10 NPU done, 11 hart 1 mailbox, 12 USB (MAX3421E INT pin), 13 Ethernet (W5500 INT pin).
+
+Boot convention: both harts reset to the boot ROM. Hart 0 jumps to 0x8000_0000 in M-mode with
+a0 = hartid and a1 = address of a device tree blob held in the boot ROM; hart 1 parks in the ROM
+until the OS writes its start address and release bit in the hart 1 control block. mtime and the
+`time` CSR tick at the 25 MHz system clock. No PMP (pmp CSRs read 0, writes ignored), no Sstc.
 
 ## 4. Memory hierarchy
 
