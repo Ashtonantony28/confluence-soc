@@ -1,0 +1,3 @@
+ls /bin
+uname -a
+poweroff

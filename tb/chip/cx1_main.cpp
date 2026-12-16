@@ -286,6 +286,9 @@ int main(int argc, char** argv) {
             if (console_tail.size() > 256) console_tail.erase(0, 128);
             if (console_tail.find(uart_in_after) != std::string::npos) {
               inj_armed = true;
+              std::fprintf(stderr, "\ncx1_tb: \"%s\" seen at cycle %llu (%.1f s wall)\n",
+                           uart_in_after.c_str(), (unsigned long long)cyc,
+                           std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
               inj_next = cyc + uart_gap;
             }
           }

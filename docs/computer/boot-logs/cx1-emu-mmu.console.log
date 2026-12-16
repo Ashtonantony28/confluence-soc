@@ -1,0 +1,27 @@
+
+VortexOS 0.1 (cx1, Sv39 S-mode) hart 0
+fpu: F/D present, user FP state saved per process
+dtb: timebase 25000000 Hz, memory 128 MiB
+memory: kernel 1060 KiB, 129948 KiB free
+initramfs: 41 entries
+l2: 64 KiB, 4-way, 32 B lines
+sd: no card
+sys_ctrl: CX-1 rev 1, hw_cfg 20f, reset cause 1
+rtc0: 2026-12-15 00:00:00 UTC
+fb0: 640x480 RGB565 at 87919000, CX-1 display engine
+gpu0: Prism v1.0, 4 cores x 8 threads, 1 KiB shared/core
+npu0: NanoXL v1.0, ring 256 words
+dsp: I2S out, 16-bit stereo at 48828 Hz (programs may use any rate; resampled)
+hart1: compute hart parked, /dev/hart1 ready
+usb: MAX3421E rev 13 host on SPI2
+usb: hub at address 1, 4 ports
+mtd0: SPI NOR ef/40, 16 MiB
+init: VortexOS starting
+rc: mounting nothing, everything is in RAM
+VortexOS cx1 0.1.0 mmu Dec 15 2026 riscv64
+vortex:/# uname -a
+ls /bin
+poweroff
+VortexOS cx1 0.1.0 mmu Dec 15 2026 riscv64
+vortex:/# xmlacc  wc  uptime  uname  true  touch  stress  sleep  sh  rmdir  rm  ps  poweroff  npurun  mkdir  mandel  ls  kill  hello  head  h1gemm  grep  gpurun  free  fbtest  fbdemo  false  evtest  echo  cp  cat  
+vortex:/# Powering off.

@@ -1,0 +1,5 @@
+cx1_tb: loaded 925796 bytes at 0x80000000 from /mnt/project-files/computer/os-images/vortexos-cx1-mmu.bin
+
+cx1_tb: "vortex:/# " seen at cycle 26994090 (1333.0 s wall)
+
+cx1_tb: PASS (sifive_test 0x5555) after 33577056 cycles (1343.082 ms at 25 MHz), 1513.7 s wall, 22182 cycles/s, 80 frames, 0 SDRAM violations

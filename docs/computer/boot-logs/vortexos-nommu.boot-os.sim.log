@@ -1,0 +1,7 @@
+cx1_tb: loaded 925796 bytes at 0x80000000 from /mnt/project-files/computer/os-images/vortexos-cx1-nommu.bin
+
+cx1_tb: "vortex:/# " seen at cycle 34896140 (1549.6 s wall)
+
+cx1_tb: stopped by signal after 44706025 cycles (1788.241 ms at 25 MHz), 1799.8 s wall, 24840 cycles/s, 106 frames, 0 SDRAM violations
+cx1_tb: hart 0 pc=0x8000e434 priv=3 mcause=0xb mepc=0x8711ab18 mtval=0x0
+boot_os: stopped after 1800 s wall

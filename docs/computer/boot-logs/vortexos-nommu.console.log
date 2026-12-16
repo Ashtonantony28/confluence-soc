@@ -1,0 +1,26 @@
+CX-1 bootrom fea8c38
+bootrom: boot mode 3 (sim)
+bootrom: jump to 80000000
+
+VortexOS 0.1 (cx1, nommu M-mode) hart 0
+fpu: F/D present, user FP state saved per process
+dtb: timebase 25000000 Hz, memory 128 MiB
+memory: kernel 1056 KiB, 129952 KiB free
+initramfs: 41 entries
+sd: no card
+sys_ctrl: CX-1 rev 1, hw_cfg 0, reset cause 0
+fb0: 640x480 RGB565 at 87918000, RAM only (no display engine)
+gpu0: Prism v1.0, 4 cores x 8 threads, 1 KiB shared/core
+npu0: NanoXL v1.0, ring 256 words
+dsp: I2S out, 16-bit stereo at 48828 Hz (programs may use any rate; resampled)
+hart1: compute hart parked, /dev/hart1 ready
+init: VortexOS starting
+rc: mounting nothing, everything is in RAM
+VortexOS cx1 0.1.0 nommu Dec 15 2026 riscv64
+vortex:/# ls /bin
+uname -a
+poweroff
+[6 ls] load misaligned at pc=87319b84 tval=8731d024: killed
+terminated by signal 11
+vortex:/# VortexOS cx1 0.1.0 nommu Dec 15 2026 riscv64
+vortex:/# Powering off.

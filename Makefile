@@ -7,7 +7,7 @@ RTL_LIB := rtl/lib/cf_fifo.sv rtl/lib/cf_rr_arb.sv
         regs regs-check regs-html test-ral nanoxl-traces test-nanoxl spikemesh-traces test-spikemesh mutate-router \
         cpu-traces test-cpu-axi lint-mem test-mem test-mem-stack test-mem-sdram mem-latency mutate-mem \
         test-xbar-50 test-periph mutate-periph lint-gpu test-gpu mutate-gpu sw-gen sw-gen-check lint-chip \
-        chip-build test-chip regress clean
+        chip-build test-chip boot-os regress clean
 # CX-1 peripherals (ADR 0008): every module is linted as its own top, then the subsystem.
 CX_LINT_TOPS := cx_fifo cx_apb_decoder cx_clint cx_plic cx_uart_tx cx_uart_rx cx_uart16550 cx_i2s \
                 cx_spi cx_i2c_bit cx_i2c cx_gpio cx_sys_ctrl cx_hart1_ctl cx_vga_timing cx_display \
@@ -166,6 +166,18 @@ chip-build:
 	tb/chip/build.sh $(CHIP_DIR) $(CHIP_ARGS)
 test-chip: chip-build
 	python3 tb/chip/run_tests.py --model $(CHIP_DIR)/Vcx1_tb -j $(PJ)
+
+# VortexOS images from the OS thread on the chip model (ADR 0011): bounded (BOOT_WALL s per image,
+# BOOT_CYCLES cycles), console logs in build/chip/boot-os/. Skipped when the images are absent (CI).
+OS_IMAGES   ?= /mnt/project-files/computer/os-images
+BOOT_CYCLES ?= 120000000
+BOOT_WALL   ?= 1800
+BOOT_ONLY   ?= nommu,mmu
+boot-os:
+	@if ls $(OS_IMAGES)/vortexos-cx1-*.bin >/dev/null 2>&1; then \
+	  $(MAKE) chip-build && python3 tb/chip/boot_os.py --model $(CHIP_DIR)/Vcx1_tb --images $(OS_IMAGES) \
+	    --only $(BOOT_ONLY) --max-cycles $(BOOT_CYCLES) --wall $(BOOT_WALL) -j $(PJ); \
+	else echo "boot-os: SKIP (no VortexOS images in $(OS_IMAGES))"; fi
 
 regress: lint regs-check sw-gen-check vip-test test-xbar test-bridge test-ral test-nanoxl test-spikemesh test-cpu-axi test-mem test-periph test-gpu test-chip
 
